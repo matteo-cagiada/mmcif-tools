@@ -3,7 +3,7 @@
 All notable changes to mmcif-tools. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 command names and options may still change.
 
-## Unreleased
+## 0.3.1 (2026-11-29): mmcif_delmeta leaves no links to deleted tables
 
 - **`mmcif_delmeta` no longer leaves columns that point to the tables it deletes.** In ModelCIF models (AlphaFold DB,
   ModelArchive) it keeps `_ma_model_list`, `_ma_target_entity_instance`, `_ma_target_entity` and `_ma_data`, which
