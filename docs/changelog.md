@@ -5,6 +5,17 @@
 All notable changes to mmcif-tools. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 command names and options may still change.
 
+## Unreleased
+
+- **`mmcif_delmeta` no longer leaves columns that point to the tables it deletes.** In ModelCIF models (AlphaFold DB,
+  ModelArchive) it keeps `_ma_model_list`, `_ma_target_entity_instance`, `_ma_target_entity` and `_ma_data`, which
+  the model numbers of the atoms and the chains of `_struct_asym` point to (rows of chains and molecules with no
+  atoms left are removed, as in `_struct_asym` and `_entity`). It deletes the columns that point to tables it
+  deletes: the TLS group, NCS domain and footnote of each atom (`_atom_site.pdbx_tls_group_id`, ...), the citation
+  of the EM tables, `_reflns.pdbx_signal_software_id` and `_ma_model_list.assembly_id`; the other values keep their
+  place in each row. The stress test of 0.3.0 found them: gemmi's parent check failed on 8 of the 200 outputs
+  (5 AlphaFold DB models, 7X4D, 8DHD and 9OTW).
+
 ## 0.3.0 (2026-11-26): files that do not describe their molecules
 
 - **New tool: `mmcif_rebuildmeta`** adds the core tables a file lacks, built from its atoms: `_entity`,
