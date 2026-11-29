@@ -1,6 +1,6 @@
 # mmcif-tools: tool reference
 
-Version 0.3.0, 54 tools. Generated from the tools' `--help` texts by `python tools/make_docs.py`; do not edit by hand.
+Version 0.3.1, 54 tools. Generated from the tools' `--help` texts by `python tools/make_docs.py`; do not edit by hand.
 
 | Group | Tools |
 |---|---|
@@ -571,10 +571,19 @@ keeps:
     _pdbx_struct_mod_residue   the modified residues
     _chem_comp, _chem_comp_atom,  the chemical components, their atoms and
     _chem_comp_bond, _atom_type   bonds, and the elements
+    _ma_model_list, _ma_data,  in models (ModelCIF: AlphaFold DB,
+    _ma_target_entity,         ModelArchive), the models and the target
+    _ma_target_entity_instance molecules and chains, which the model
+                               numbers of the atoms and the chains of
+                               _struct_asym point to
 
 and deletes every other category. These are what structure prediction
 programs (AlphaFold, ColabFold, OpenFold3, Boltz, Chai-1, Protenix, BioEmu)
-and MD preparation programs (OpenMM, PDBFixer) read from a file.
+and MD preparation programs (OpenMM, PDBFixer) read from a file. The
+columns of these tables that point to a deleted one (the TLS group, NCS
+domain and footnote of each atom, the citation of the EM tables, the
+software of _reflns, the assembly of a model) are deleted as well, so that
+what the file points to is in the file.
 
 The kept tables are brought in step with the atoms: rows of chains and
 entities with no atoms left are removed, and so are the atom and bond lists

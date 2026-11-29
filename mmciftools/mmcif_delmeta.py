@@ -45,10 +45,19 @@ keeps:
     _pdbx_struct_mod_residue   the modified residues
     _chem_comp, _chem_comp_atom,  the chemical components, their atoms and
     _chem_comp_bond, _atom_type   bonds, and the elements
+    _ma_model_list, _ma_data,  in models (ModelCIF: AlphaFold DB,
+    _ma_target_entity,         ModelArchive), the models and the target
+    _ma_target_entity_instance molecules and chains, which the model
+                               numbers of the atoms and the chains of
+                               _struct_asym point to
 
 and deletes every other category. These are what structure prediction
 programs (AlphaFold, ColabFold, OpenFold3, Boltz, Chai-1, Protenix, BioEmu)
-and MD preparation programs (OpenMM, PDBFixer) read from a file.
+and MD preparation programs (OpenMM, PDBFixer) read from a file. The
+columns of these tables that point to a deleted one (the TLS group, NCS
+domain and footnote of each atom, the citation of the EM tables, the
+software of _reflns, the assembly of a model) are deleted as well, so that
+what the file points to is in the file.
 
 The kept tables are brought in step with the atoms: rows of chains and
 entities with no atoms left are removed, and so are the atom and bond lists
@@ -85,12 +94,19 @@ KEPT = ('_entry', '_cell', '_symmetry', '_exptl', '_refine', '_reflns', '_em_3d_
         '_pdbx_audit_revision_history', '_entity', '_entity_poly', '_entity_poly_seq', '_pdbx_entity_nonpoly',
         '_struct_asym', '_pdbx_struct_mod_residue', '_chem_comp', '_chem_comp_atom', '_chem_comp_bond',
         '_atom_type', '_struct_conn_type', '_pdbx_nonpoly_scheme', '_em_image_processing', '_em_image_recording',
-        '_em_imaging', '_em_specimen', '_em_experiment')
+        '_em_imaging', '_em_specimen', '_em_experiment', '_ma_model_list', '_ma_data', '_ma_target_entity',
+        '_ma_target_entity_instance')
+# Columns of the kept tables that point to tables this tool deletes (in the PDBx and ModelCIF dictionaries):
+# they are deleted too (with '?' values, gemmi's parent check can still want the parent table).
+POINTERS = {'_atom_site': ('footnote_id', 'pdbx_ncs_dom_id', 'pdbx_tls_group_id'),
+            '_em_3d_reconstruction': ('citation_id',), '_em_imaging': ('citation_id',),
+            '_reflns': ('pdbx_signal_software_id',), '_ma_model_list': ('assembly_id',)}
 SCHEME = '_pdbx_poly_seq_scheme'  # rebuilt, not kept
 MOD_RESIDUE = '_pdbx_struct_mod_residue'
 COMPONENTS = ('_chem_comp_atom', '_chem_comp_bond')
 BY_ENTITY = {'_entity': 'id', '_entity_poly': 'entity_id', '_entity_poly_seq': 'entity_id',
-             '_pdbx_entity_nonpoly': 'entity_id'}
+             '_pdbx_entity_nonpoly': 'entity_id', '_ma_target_entity': 'entity_id'}
+BY_CHAIN = {'_struct_asym': 'id', '_pdbx_nonpoly_scheme': 'asym_id', '_ma_target_entity_instance': 'asym_id'}
 # The columns that identify a residue: (in _atom_site, in _pdbx_struct_mod_residue).
 # Residues are tuples of these values, followed by the label_entity_id.
 RESIDUE = (('label_asym_id', 'label_asym_id'), ('label_comp_id', 'label_comp_id'),
@@ -314,10 +330,8 @@ def present(source):
 def _keep(ev, info):
     """Whether a row of a kept table still matches the atoms; recomputes the counts in _entity rows."""
     category = ev.loop.category.lower()
-    if category == '_struct_asym':
-        return info.asyms is None or ev.get('id') in info.asyms  # else a chain with no atoms left
-    if category == '_pdbx_nonpoly_scheme':
-        return info.asyms is None or ev.get('asym_id') in info.asyms
+    if category in BY_CHAIN:
+        return info.asyms is None or ev.get(BY_CHAIN[category]) in info.asyms  # else a chain with no atoms left
     if category in COMPONENTS:
         return ev.get('comp_id') not in info.renamed
     if category == MOD_RESIDUE:
@@ -338,6 +352,27 @@ def _keep(ev, info):
     return True
 
 
+def without(row, loop, drop):
+    """`row` in `loop`, the loop of its table without the columns at positions
+    `drop` (last first). The other values keep their place in the text of the
+    row, so that an aligned table stays aligned."""
+    values = [v for i, v in enumerate(row.values) if i not in drop]
+    text, n = row.text, len(row.values)
+    if row._orig is None and text and text[:1] != ';' and '\n;' not in text:  # read from the file, no text fields
+        spans = _cif._token_spans(text)
+        if len(spans) == (2 * n if row.loop.pairs else n):
+            items = [(spans[2 * i][0], spans[2 * i + 1][1]) for i in range(n)] if row.loop.pairs else spans
+            last = n - 1
+            for i in drop:  # from the last, so that the offsets of those before stay right
+                if i < last:  # up to the next value (in an aligned table, the width of the column)
+                    text = text[:items[i][0]] + text[items[i + 1][0]:]
+                else:  # from the end of the value before
+                    text = text[:items[i - 1][1]] + text[items[i][1]:]
+                    last -= 1
+            return _cif.Row(loop, values, row.lead, text, row.lineno)
+    return _cif.Row(loop, values, row.lead)
+
+
 def run(fhandle, everything=False, scheme=None):
     """Yield the events of the file without its metadata (all of it if
     `everything`, else all but KEPT, brought in step with the atoms)."""
@@ -349,6 +384,7 @@ def run(fhandle, everything=False, scheme=None):
     source = _atoms.as_source(fhandle)
     blocks = present(source)
     block, info, rebuild = -1, None, False
+    drop, loop = (), None  # the pointer columns of the current table (positions, last first), its new loop
     for ev in _cif.parse(source.lines(), COORDINATES + KEPT + (SCHEME,)):
         etype = type(ev)
         if etype is _cif.Verbatim:
@@ -361,9 +397,27 @@ def run(fhandle, everything=False, scheme=None):
             category = ev.loop.category.lower()
             if (category == SCHEME and rebuild) or (info is not None and not _keep(ev, info)):
                 continue
-        elif etype is _cif.Loop and ev.category.lower() == SCHEME and rebuild:
-            continue  # replaced at its LoopEnd
+            if drop:
+                if loop is None:
+                    continue  # a table of pointers only
+                ev = without(ev, loop, drop)
+        elif etype is _cif.Loop:
+            drop = sorted((ev.index(c) for c in POINTERS.get(ev.category.lower(), ()) if c in ev), reverse=True)
+            if drop:
+                columns = [c for i, c in enumerate(ev.columns) if i not in drop]
+                loop = (None if not columns else _cif.Loop(ev.category, columns, pairs=True, lineno=ev.lineno)
+                        if ev.pairs else ev.with_columns(columns))
+                if loop is None:
+                    continue
+                ev = loop
+            elif ev.category.lower() == SCHEME and rebuild:
+                continue  # replaced at its LoopEnd
         elif etype is _cif.LoopEnd:
+            if drop:
+                drop, end = (), loop
+                if end is None:
+                    continue
+                ev = _cif.LoopEnd(end, ev.text, ev.nrows)
             category = ev.loop.category.lower()
             if category == SCHEME and rebuild:
                 rows = info.scheme()

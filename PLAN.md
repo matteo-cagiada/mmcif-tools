@@ -288,7 +288,8 @@ Decided for phase 4 (2026-10-24):
     0.3.0 (2026-11-26): `mmcif_rebuildmeta`, and `mmcif_validate` warns about molecules the file does not describe
     (§18); its DOI is 10.5281/zenodo.24597904. A first release with the tag mistyped as `v.0.3.0` stopped at the
     tag check, before PyPI, but Zenodo had already archived it (10.5281/zenodo.24597670, a duplicate of the same
-    commit); the release was then made again as `v0.3.0`.
+    commit); the release was then made again as `v0.3.0`. 0.3.1 (2026-11-29): `mmcif_delmeta` leaves no columns that
+    point to the tables it deletes (§19).
 18. **Python 3.9 stays while it costs nothing** (the code is stdlib only and macOS's own python3 is 3.9); CI
     also covers the newest versions, up to 3.15.
 19. **Four more mmCIF tools:** `mmcif_selentity` / `mmcif_delentity`, `mmcif_assembly`, `mmcif_info`.
@@ -1289,3 +1290,26 @@ chains and entities group the residues as the entry does but for the glycans and
 Through the PDB format, all 136 rebuilds pass `mmcif_validate` with no warning. 4V6X takes 1.5 s with label ids,
 3.6 s without. 5 more tests in `tests/test_rebuildmeta.py`, which all fail on `6fdd5bb`. Unit suite: 278 tests pass; the smoke
 test (on a fresh install) and `zensical build --strict` are clean.
+
+## 19. Stress test of 0.3.0 (2026-11-28)
+
+The first stress test (the 200 systems of `../mmcif-tools-stress/selection.csv`, `run_stress_030.py`) on 0.3.0 from
+PyPI, with three more commands (`mmcif_delmeta`, `mmcif_delmeta -all`, `mmcif_rebuildmeta`): 13,024 runs, no error,
+every atom count and re-read check passed. The failed checks are those of 0.2.0 but for one new fault:
+
+- **`mmcif_delmeta` left columns that point to tables it deleted** (gemmi's parent check, 8 outputs): the model
+  numbers and the chains of the 5 AlphaFold DB models point to `_ma_model_list` and `_ma_target_entity_instance`
+  in the ModelCIF dictionary, `_atom_site.pdbx_tls_group_id` to `_pdbx_refine_tls` (7X4D, 9OTW) and
+  `_reflns.pdbx_signal_software_id` to `_software` (8DHD). The dictionaries list 8 such links from the kept tables
+  (6 in PDBx, 2 more in ModelCIF). It now keeps the four `_ma_` tables of the models (`_ma_target_entity_instance`
+  by chain like `_struct_asym`, `_ma_target_entity` by entity like `_entity`) and deletes the other pointer columns
+  (`POINTERS`). Setting them to `?` was tried first, but with every `_atom_site.pdbx_tls_group_id` at `?` gemmi
+  still reported the absent `_pdbx_refine_tls`. The values left keep their place in the text of each row, so an
+  aligned table stays aligned (rows with text fields are written again). The 8 outputs now pass the parent check
+  with no new dictionary message. On the 200 inputs, against 0.3.0: 118 outputs are the same bytes, the other 82
+  differ only by the four `_ma_` tables (5 models) and the pointer columns (mostly `_em_imaging.citation_id` and
+  `_reflns.pdbx_signal_software_id`); the time is the same (110 s against 109 s in all). Tests: 2 in
+  `tests/test_tools_phase4.py` and 1 in `tests/test_refs.py` (plus a line in another), which fail on 0.3.0.
+
+Left: `mmcif_delmeta -all` keeps the atoms only, so 184 of the 200 outputs miss the tables the atoms point to
+(`_entity`, `_chem_comp`, `_atom_type`, ...), as with `mmcif_keepcoord`.
