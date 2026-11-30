@@ -289,7 +289,9 @@ Decided for phase 4 (2026-10-24):
     (§18); its DOI is 10.5281/zenodo.24597904. A first release with the tag mistyped as `v.0.3.0` stopped at the
     tag check, before PyPI, but Zenodo had already archived it (10.5281/zenodo.24597670, a duplicate of the same
     commit); the release was then made again as `v0.3.0`. 0.3.1 (2026-11-29): `mmcif_delmeta` leaves no columns that
-    point to the tables it deletes (§19); its DOI is 10.5281/zenodo.24662383.
+    point to the tables it deletes (§19); its DOI is 10.5281/zenodo.24662383. 0.4.0 (2026-11-30): the `mmcif-tools`
+    command, a skill for AI agents, llms.txt (§20), a Python API, `--json` reports and exit status 2 for mistakes on
+    the command line (§21).
 18. **Python 3.9 stays while it costs nothing** (the code is stdlib only and macOS's own python3 is 3.9); CI
     also covers the newest versions, up to 3.15.
 19. **Four more mmCIF tools:** `mmcif_selentity` / `mmcif_delentity`, `mmcif_assembly`, `mmcif_info`.

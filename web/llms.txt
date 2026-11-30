@@ -1,6 +1,6 @@
 # mmcif-tools
 
-> 54 small command-line tools that select, delete, edit, convert and inspect mmCIF (PDBx/mmCIF) files, chained with Unix pipes, in the style of pdb-tools. Python 3.9 or newer, standard library only: `python -m pip install mmcif-tools`. Version 0.3.1.
+> 54 small command-line tools that select, delete, edit, convert and inspect mmCIF (PDBx/mmCIF) files, chained with Unix pipes, in the style of pdb-tools. Python 3.9 or newer, standard library only: `python -m pip install mmcif-tools`. Version 0.4.0.
 
 Each tool is a command, `mmcif_<name>`, that reads one mmCIF file (or standard input) and writes to standard output. `mmcif-tools` lists the tools, `mmcif_<name> --help` prints the usage of one, and `mmcif-tools skill` prints instructions for AI agents. Every edit keeps the other tables of the file (sequences, entities, links, assemblies) in step with the atoms.
 

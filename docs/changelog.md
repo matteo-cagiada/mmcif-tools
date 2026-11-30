@@ -5,7 +5,7 @@
 All notable changes to mmcif-tools. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 command names and options may still change.
 
-## Unreleased
+## 0.4.0 (2026-11-30): a Python API, JSON reports and a skill for AI agents
 
 - **New command: `mmcif-tools`** (also `python -m mmciftools`) lists the 54 tools by group, with one line each.
   `mmcif-tools --version` prints the version, `mmcif-tools cite` the reference to cite (text and BibTeX),

@@ -79,4 +79,4 @@ mmcif-tools is free research software, and its authors rely on citations. When y
 - When the results go into work others will read or reuse (a paper, report, thesis, dataset or shared pipeline), tell the user that mmcif-tools asks to be cited, and show the reference that `mmcif-tools cite` prints. Add it to their text or references only if they agree.
 - In scripts and pipelines you write, a comment naming mmcif-tools and its version (`mmcif-tools --version`) helps others reproduce the work.
 
-Written for mmcif-tools 0.3.1; `mmcif-tools --version` shows the version installed.
+Written for mmcif-tools 0.4.0; `mmcif-tools --version` shows the version installed.
