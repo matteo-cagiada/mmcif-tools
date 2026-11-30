@@ -26,8 +26,14 @@ id is not part of it (mmCIF atom ids are unique across models, so every
 ensemble would differ). Differences are written to stderr as by
 pdb_chkensemble, one atom per line; the exit status is 1 if models differ.
 
+With --json, prints one JSON object on stdout: models (their numbers),
+consistent, and differences, each with the two models and the atoms found
+in only one of them (only_in: {model: [chain:resname number:atom...]}).
+The exit status is the same.
+
 Usage:
     mmcif_chkensemble <cif file>
+    mmcif_chkensemble --json <cif file>
 
 Example:
     mmcif_chkensemble 1abc.cif
@@ -70,25 +76,43 @@ def compositions(fhandle, scheme=None):
     return models
 
 
+def differences(models):
+    """[(model i, model j, [(model, sorted labels of its atoms the other lacks)])] for each pair that differs."""
+    out = []
+    for (i, atoms_i), (j, atoms_j) in itertools.combinations(models.items(), 2):
+        if atoms_i != atoms_j:
+            out.append((i, j, [(model, sorted((_label(a) for a in only)))
+                               for model, only in ((i, atoms_i - atoms_j), (j, atoms_j - atoms_i))]))
+    return out
+
+
 def run(fhandle, scheme=None):
     """Return (stdout lines, stderr lines, exit status)."""
     models = compositions(fhandle, scheme)
     errors = []
-    for (i, atoms_i), (j, atoms_j) in itertools.combinations(models.items(), 2):
-        if atoms_i == atoms_j:
-            continue
+    for i, j, only in differences(models):
         errors.append('Models {} and {} differ:\n'.format(i, j))
-        for model, only in ((i, atoms_i - atoms_j), (j, atoms_j - atoms_i)):
-            if only:
+        for model, labels in only:
+            if labels:
                 errors.append('Atoms in model {} only:\n'.format(model))
-                errors.extend(_label(atom) + '\n' for atom in sorted(only, key=_label))
+                errors.extend(label + '\n' for label in labels)
     if errors:
         return [], errors, 1
     return ['Ensemble of {} models *seems* OK\n'.format(len(models))], [], 0
 
 
+def as_data(fhandle, scheme=None):
+    """(the comparison as a dict, exit status), for --json."""
+    models = compositions(fhandle, scheme)
+    found = [{'models': [i, j], 'only_in': dict(only)} for i, j, only in differences(models)]
+    return {'models': list(models), 'consistent': not found, 'differences': found}, 1 if found else 0
+
+
 def main():
-    fhandle, scheme = check_input(sys.argv[1:])
+    as_json, args = _cli.take_flag(sys.argv[1:], '--json')
+    fhandle, scheme = check_input(args)
+    if as_json:
+        _cli.output_json(as_data, fhandle, scheme, fhandle=fhandle)
     try:
         out, err, status = run(fhandle, scheme)
     except _cif.CIFError as error:

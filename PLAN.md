@@ -1339,3 +1339,26 @@ told to. So, in 0.4.0:
 
 Next (section 3 of the plan): `--json` for the tools that print reports, documented exit codes, a small Python API,
 Bioconda and a BioContainers image, and perhaps an MCP server in a separate package.
+
+## 21. JSON reports, exit status and a Python API (2026-11-30)
+
+- **Exit status.** 0 success; 1 input that cannot be processed (CIFError, refusals) and failed checks
+  (`mmcif_validate`, `mmcif_chkensemble`); 2 a mistake on the command line: every `_cli.fail()` (all 42 calls
+  reject an option or argument), a tool started without input at a terminal, `mmcif_fetch` with the wrong number of
+  arguments, `mmcif-tools` with an unknown one. As argparse and grep do. pdb-tools exits 1 for everything; the
+  change is noted in the changelog.
+- **`--json`** (`_cli.take_flag`, `_cli.output_json`) on `mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`,
+  `mmcif_chkensemble` and `mmcif_blocks` (list only). Each builds its JSON from the values the text is made of
+  (`mmcif_info.describe`, `mmcif_wc.summarize`, `Report.as_dict`, `mmcif_gap.gaps`, `mmcif_chkensemble.differences`);
+  the text output is unchanged: the six tools gave the same bytes as before on the 23 test files (184 runs), but for
+  the one below. The keys are listed in each `--help`. `--json` is on a second usage line, so the browser page, which
+  reads the first, is unchanged. Numbers are numbers (resolution, R factors, counts), missing items null.
+- **`mmcif_gap` without coordinates** (`tests/data/text_fields.cif`): a traceback (KeyError 'cartn_x') before; now
+  `_atom_site has no Cartn_x column (needed here)`, exit 1. Found by the comparison above.
+- **Python API** (`mmciftools/api.py`; `run`, `pipeline`, `report`, `call`, `tools`, `ToolError`, `ToolWarning`,
+  loaded on first use from `mmciftools/__init__.py`). Each call runs the tool's `main()` with `sys.argv`, stdin,
+  stdout and stderr redirected, as `web/app/runner.py` does in the browser, so it is the command line, byte for byte,
+  with no second code path to keep in step. Input: a file in the arguments, or `input` (text, or bytes, gzip or not:
+  stdin on the command line is never gzip). Output: text, or a file (`output=`). Warnings on stderr become
+  `ToolWarning`. The standard streams are process-wide, so a lock serializes the calls; parallel work goes through
+  subprocesses. `tests/test_api.py` checks the results against the commands.

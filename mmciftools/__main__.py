@@ -38,7 +38,7 @@ This program is part of the mmcif-tools suite.
 
 import sys
 
-from mmciftools import __version__, _catalog, _cif, _skill
+from mmciftools import __version__, _catalog, _cif, _cli, _skill
 
 
 def listing():
@@ -92,7 +92,7 @@ def main(argv=None):
     else:
         sys.stderr.write('ERROR!! Unexpected argument: {!r}\n'.format(' '.join(argv)))
         sys.stderr.write(__doc__.lstrip('\n'))
-        sys.exit(1)
+        sys.exit(_cli.USAGE)
     out = _cif.stdout()
     try:
         out.write(text)

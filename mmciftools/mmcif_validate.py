@@ -54,8 +54,14 @@ prediction programs read (files written by other programs often lack them):
 Prints one line per problem (the first 20 of each kind) and a summary.
 The exit status is 1 if there are errors, 0 otherwise.
 
+With --json, prints the report as one JSON object: valid, errors and
+warnings (the numbers), problems (level, kind, line or null, message: the
+first 20 of each kind) and not_shown (level, kind and number of the
+problems left out). The exit status is the same.
+
 Usage:
     mmcif_validate <cif file>
+    mmcif_validate --json <cif file>
 
 Example:
     mmcif_validate 1abc.cif
@@ -63,6 +69,7 @@ Example:
 This program is part of the mmcif-tools suite.
 """
 
+import re
 import sys
 
 from mmciftools import _atoms, _cif, _cli, _refs
@@ -223,6 +230,21 @@ class Report:
             out.append('No errors, {} warning(s): the file looks valid.\n'.format(warnings))
         return out
 
+    def as_dict(self):
+        """The report as a dict (--json)."""
+        problems, not_shown = [], []
+        for kind, (count, level, messages) in self.kinds.items():
+            for message in messages:
+                match = re.match(r'line (\d+): ', message)
+                problems.append({'level': level.lower(), 'kind': kind,
+                                 'line': int(match.group(1)) if match else None,
+                                 'message': message[match.end():] if match else message})
+            if count > len(messages):
+                not_shown.append({'level': level.lower(), 'kind': kind, 'count': count - len(messages)})
+        errors = self.count('ERROR')
+        return {'valid': not errors, 'errors': errors, 'warnings': self.count('WARNING'),
+                'problems': problems, 'not_shown': not_shown}
+
 
 def _check_columns(loop, report):
     for column in ('id', 'type_symbol', 'Cartn_x', 'Cartn_y', 'Cartn_z'):
@@ -321,8 +343,17 @@ def run(fhandle, scheme=None):
     return report.lines(), report.count('ERROR')
 
 
+def as_data(fhandle):
+    """(the report as a dict, exit status), for --json."""
+    report = validate(fhandle)
+    return report.as_dict(), 1 if report.count('ERROR') else 0
+
+
 def main():
-    fhandle = check_input(sys.argv[1:])
+    as_json, args = _cli.take_flag(sys.argv[1:], '--json')
+    fhandle = check_input(args)
+    if as_json:
+        _cli.output_json(as_data, fhandle, fhandle=fhandle)
     lines, errors = run(fhandle)
     fhandle.close()
     sys.stdout.writelines(lines)

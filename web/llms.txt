@@ -9,7 +9,8 @@ Each tool is a command, `mmcif_<name>`, that reads one mmCIF file (or standard i
 - [Full documentation](https://matteo-cagiada.github.io/mmcif-tools/llms-full.txt): the pages below in one plain-text file
 - [Overview](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/index.md): what mmcif-tools is, the tools, and the files it reads
 - [Installation](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/installation.md): pip install, requirements, and checking an installation
-- [Usage examples and tips](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/usage.md): pipelines for common tasks, and files for prediction and MD programs
+- [Usage examples and tips](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/usage.md): pipelines for common tasks, JSON reports, exit status, and files for prediction and MD programs
+- [Using mmcif-tools from Python](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/python.md): run, pipeline and report: the tools from Python
 - [Things to know about mmCIF](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/mmcif.md): author and label identifiers, metadata that follows the edits, entities
 - [Tool reference](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/tools.md): the --help text of every tool, by group
 - [Coming from pdb-tools](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/pdb-tools.md): how the pdb-tools scripts map to mmcif-tools

@@ -23,8 +23,12 @@ order) and nothing else. Names are case-insensitive, as in CIF; reading
 stops once every requested block has been written, so extracting one
 component from the whole Chemical Component Dictionary is quick.
 
+With --json (and no names), prints the list as one JSON object:
+{"blocks": [names]}.
+
 Usage:
     mmcif_blocks [-<name>[,<name>...]] <cif file>
+    mmcif_blocks --json <cif file>
 
 Example:
     mmcif_blocks components.cif              # lists the blocks
@@ -71,8 +75,18 @@ def run(fhandle, names=None, scheme=None):
         raise _cif.CIFError('No data block named {}'.format(', '.join(missing.values())))
 
 
+def as_data(fhandle):
+    """({"blocks": [names]}, exit status 0), for --json."""
+    return {'blocks': [line.rstrip('\n') for line in run(fhandle)]}, 0
+
+
 def main():
-    fhandle, names = check_input(sys.argv[1:])
+    as_json, args = _cli.take_flag(sys.argv[1:], '--json')
+    fhandle, names = check_input(args)
+    if as_json:
+        if names is not None:
+            _cli.fail(__doc__, '--json lists the blocks; it does not apply when extracting them')
+        _cli.output_json(as_data, fhandle, fhandle=fhandle)
     _cli.output(run(fhandle, names), fhandle)
 
 

@@ -14,7 +14,8 @@ mmcif-tools is a set of 54 small commands, `mmcif_<name>`, that select, delete, 
 ## How the tools work
 
 - A tool takes at most one option, written `-<value>` (`-A,B` for chains, `-1:10,20:30` for residue ranges, `-HOH` for a residue name), and at most one file. Files may be gzip-compressed.
-- Errors go to standard error, starting with `ERROR!!`, with exit status 1. Some refusals are deliberate: `mmcif_topdb` refuses a structure the PDB format cannot hold. Read the message rather than retrying.
+- Errors go to standard error, starting with `ERROR!!`. Exit status: 0 on success; 1 when the input cannot be processed or a check fails (`mmcif_validate`, `mmcif_chkensemble`); 2 for a mistake on the command line, followed by the usage. Some refusals are deliberate: `mmcif_topdb` refuses a structure the PDB format cannot hold. Read the message rather than retrying.
+- `mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`, `mmcif_chkensemble` and `mmcif_blocks` print their report as one JSON object with `--json`: parse that rather than the text.
 - Every edit keeps the file's other tables (sequences, entities, links, assemblies) in step with the atoms, and unchanged rows are copied byte for byte.
 
 ## Recipes
@@ -32,6 +33,7 @@ mmcif_frompdb in.pdb > out.cif                # back to mmCIF, with label identi
 mmcif_assembly in.cif > assembly.cif          # biological assembly 1 (mmcif_info lists them)
 mmcif_cat -_atom_site.auth_asym_id,auth_seq_id,label_comp_id in.cif   # columns as tab-separated text
 mmcif_info in.cif                             # title, method, resolution, entities, assemblies
+mmcif_info --json in.cif                      # the same, as JSON
 mmcif_wc in.cif                               # numbers of models, chains, residues and atoms
 mmcif_validate in.cif                         # syntax, coordinates, links between tables
 mmcif_rebuildmeta in.cif                      # add the tables a file with atoms only lacks
@@ -42,6 +44,17 @@ A template for structure prediction (one protein chain, no ligands or waters, on
 ```bash
 mmcif_selchain -A in.cif | mmcif_delentity -non-polymer,water | mmcif_selaltloc > template.cif
 ```
+
+In Python, the same tools run in the same process, with the same results:
+
+```python
+import mmciftools
+text = mmciftools.pipeline('selchain -A', 'delentity -non-polymer,water', path='in.cif')
+info = mmciftools.report('info', 'in.cif')        # a dict, from --json
+mmciftools.run('reres', '-1', input=text, output='out.cif')
+```
+
+`run()` and `pipeline()` raise `mmciftools.ToolError` (with `message` and `status`) when a tool fails.
 
 ## Pitfalls
 

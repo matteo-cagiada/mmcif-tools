@@ -16,6 +16,16 @@ command names and options may still change.
   [Using mmcif-tools with AI agents](agents.md).
 - **llms.txt and llms-full.txt** on the website: the documentation as plain text for language models, written by
   `tools/make_docs.py` with the other pages.
+- **A Python API**: `mmciftools.run()`, `pipeline()` and `report()` run the tools in the same process, with the same
+  results as on the command line, byte for byte; a failure raises `mmciftools.ToolError`. See
+  [Using mmcif-tools from Python](python.md).
+- **`--json`** for the tools that print a report (`mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`,
+  `mmcif_chkensemble`, `mmcif_blocks`): the report as one JSON object. The text output is unchanged.
+- **Exit status 2 for a mistake on the command line** (an invalid option, an unexpected argument, a missing file),
+  instead of 1; 1 stays for input that cannot be processed and for failed checks. Scripts that test for 1 after a
+  usage error need updating.
+- `mmcif_gap` reports a file whose atoms have no coordinates (no `Cartn_x` column) as an error, instead of failing
+  with a Python traceback.
 
 ## 0.3.1 (2026-11-29): mmcif_delmeta leaves no links to deleted tables
 

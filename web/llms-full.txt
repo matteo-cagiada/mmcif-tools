@@ -163,7 +163,13 @@ mmcif_delcat '-_pdbx_validate*,_struct_conf,_struct_sheet_range' 4hhb.cif > 4hhb
 - Each tool takes at most one option (starting with `-`) and one file, and reads stdin when no file is given, so
   tools chain with pipes. Negative numbers need a double dash (`mmcif_shiftres --5`).
 - `--help` prints a tool's usage (not `-h`, which is a real option of some tools, e.g. `mmcif_wc -h`).
-- Errors go to stderr as `ERROR!! ...`, with exit status 1.
+- Errors go to stderr as `ERROR!! ...`. The exit status is 0 on success; 1 when the input cannot be processed (a CIF
+  error, or a refusal such as `mmcif_topdb` on a structure the PDB format cannot hold) or a check fails
+  (`mmcif_validate`, `mmcif_chkensemble`); and 2 for a mistake on the command line (an invalid option, a missing
+  file), followed by the usage.
+- **Reports as JSON.** With `--json`, `mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`, `mmcif_chkensemble`
+  and `mmcif_blocks` print their report as one JSON object, for scripts and programs (the keys are in each tool's
+  `--help`): `mmcif_info --json 4hhb.cif`.
 - Rows a tool does not change are written back byte-for-byte. In changed rows, only the edited values are
   rewritten, and the other columns keep their alignment.
 - To remove ligands and waters, select by entity (`mmcif_delentity -non-polymer,water`) rather than by HETATM
@@ -191,6 +197,45 @@ mmcif_delcat '-_pdbx_validate*,_struct_conf,_struct_sheet_range' 4hhb.cif > 4hhb
   PDBFixer rebuilds them as missing residues. `mmcif_delmeta -all` drops the sequences as well.
 - **OpenMM takes `_cell` as the periodic box.** Cryo-EM and NMR entries often carry a placeholder cell of 1 Å;
   remove it with `mmcif_delcat -_cell,_symmetry`, or set the box when solvating.
+
+
+# Using mmcif-tools from Python
+
+The tools also run from Python, in the same process, and give the same results as on the command line, byte for
+byte:
+
+```python
+import mmciftools
+
+# One tool, with the arguments of its command line: the output comes back as text
+text = mmciftools.run('selchain', '-A', '4hhb.cif')
+text = mmciftools.run('delentity', '-non-polymer,water', input=text)
+
+# Several tools in a row, the last writing to a file
+mmciftools.pipeline('selaltloc', 'delentity -non-polymer,water', 'reres -1',
+                    path='4hhb.cif', output='clean.cif')
+
+# Reports as dictionaries (the --json output of the tool)
+info = mmciftools.report('info', '4hhb.cif')
+print(info['blocks'][0]['resolution'])  # 1.74
+check = mmciftools.report('validate', 'clean.cif')
+print(check['valid'], check['warnings'])
+```
+
+- `run(tool, *args, input=None, output=None, cwd=None)` returns the output as text, or writes it to `output`. The
+  tool reads the file named in `args`, or else `input`: text, or bytes (gzip-compressed or not). Tools are named
+  with or without `mmcif_`.
+- `pipeline(*steps, path=None, input=None, output=None)` runs steps such as `'selchain -A'` (or
+  `['selchain', '-A']`) one after the other, each reading the output of the one before.
+- `report(tool, *args, input=None)` runs `mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`,
+  `mmcif_chkensemble` or `mmcif_blocks` with `--json` and returns the report as a dictionary.
+- `call(...)` takes the arguments of `run()` and returns a `Result` (`status`, `stdout`, `stderr`) whatever the
+  exit status; `tools()` lists the tools.
+- A failure raises `mmciftools.ToolError`, with the tool's `message` and exit `status`. What a tool prints as a
+  warning comes as a `mmciftools.ToolWarning` (see Python's `warnings` module). The split tools write their files
+  in `cwd`, the current directory by default.
+- The calls redirect the standard streams of the process, so they run one at a time (a lock keeps threads from
+  overlapping). To run tools in parallel, run the commands in subprocesses.
 
 
 # Things to know about mmCIF
@@ -1535,8 +1580,14 @@ id is not part of it (mmCIF atom ids are unique across models, so every
 ensemble would differ). Differences are written to stderr as by
 pdb_chkensemble, one atom per line; the exit status is 1 if models differ.
 
+With --json, prints one JSON object on stdout: models (their numbers),
+consistent, and differences, each with the two models and the atoms found
+in only one of them (only_in: {model: [chain:resname number:atom...]}).
+The exit status is the same.
+
 Usage:
     mmcif_chkensemble <cif file>
+    mmcif_chkensemble --json <cif file>
 
 Example:
     mmcif_chkensemble 1abc.cif
@@ -1768,8 +1819,12 @@ order) and nothing else. Names are case-insensitive, as in CIF; reading
 stops once every requested block has been written, so extracting one
 component from the whole Chemical Component Dictionary is quick.
 
+With --json (and no names), prints the list as one JSON object:
+{"blocks": [names]}.
+
 Usage:
     mmcif_blocks [-<name>[,<name>...]] <cif file>
+    mmcif_blocks --json <cif file>
 
 Example:
     mmcif_blocks components.cif              # lists the blocks
@@ -1809,8 +1864,16 @@ has (each data block in turn):
     Assembly        one line per biological assembly (see mmcif_assembly):
                     id, number of chains and description
 
+With --json, prints the same as one JSON object, {"blocks": [...]}, with
+one object per data block: block, entry, title, keywords, methods,
+resolution, r_work, r_free (numbers), deposited, released, revised,
+organisms, model_quality, entities (id, type, copies, chains, label_chains,
+residues, name) and assemblies (id, chains, details, description). Items
+the file does not have are null (or empty lists).
+
 Usage:
     mmcif_info <cif file>
+    mmcif_info --json <cif file>
 
 Example:
     mmcif_info 1abc.cif
@@ -1841,8 +1904,14 @@ records are counted separately, and the altloc and insertion-code flags
 look at ATOM records. The lists printed with [a] and [h] give atom names
 and HETATM residue names (pdb_wc prints padded atom names for both).
 
+With --json, prints every count as one JSON object, whatever the option:
+models, model_ids, chains, chain_ids, residues, residue_names, atoms,
+atom_names, hetatm, hetatm_residue_names, altlocs and insertion_codes
+(residues and atoms are ATOM records, as above).
+
 Usage:
     mmcif_wc [-<option>] <cif file>
+    mmcif_wc --json <cif file>
 
 Example:
     mmcif_wc 1abc.cif
@@ -1910,8 +1979,14 @@ locations is not compared with the first.
 
 Chains and residue numbers are auth identifiers (label ones with --label).
 
+With --json, prints one JSON object: count, and gaps, each with its model,
+chain, the residues before and after it (resname, number, icode), and the
+distance between their alpha carbons (in A; null for a gap in the
+numbering only).
+
 Usage:
     mmcif_gap <cif file>
+    mmcif_gap --json <cif file>
 
 Example:
     mmcif_gap 1abc.cif
@@ -2020,8 +2095,14 @@ prediction programs read (files written by other programs often lack them):
 Prints one line per problem (the first 20 of each kind) and a summary.
 The exit status is 1 if there are errors, 0 otherwise.
 
+With --json, prints the report as one JSON object: valid, errors and
+warnings (the numbers), problems (level, kind, line or null, message: the
+first 20 of each kind) and not_shown (level, kind and number of the
+problems left out). The exit status is the same.
+
 Usage:
     mmcif_validate <cif file>
+    mmcif_validate --json <cif file>
 
 Example:
     mmcif_validate 1abc.cif

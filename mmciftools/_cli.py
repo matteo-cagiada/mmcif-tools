@@ -19,18 +19,27 @@ Command-line plumbing shared by the mmcif_* tools.
 
 It follows pdb-tools' conventions: a tool takes at most one option (which
 starts with '-') and at most one file; without a file it reads stdin, and
-without either it prints its usage. Errors go to stderr as `ERROR!! ...`
-followed by the usage, with exit code 1.
+without either it prints its usage. Errors go to stderr as `ERROR!! ...`.
+
+Exit status: 0 on success; 1 when the input cannot be processed (a CIF
+error, or a refusal such as mmcif_topdb on a structure the PDB format cannot
+hold) and for the checks that fail (mmcif_validate, mmcif_chkensemble); 2 for
+a mistake on the command line (an unknown or invalid option, a missing file),
+which is followed by the usage text.
 
 On top of that every tool accepts `--auth` / `--label` to choose which
 identifiers (chain, residue number, ...) it uses (the default is auth, or
 $MMCIFTOOLS_SCHEME), and `--help`. Input files may be gzip-compressed.
 """
 
+import json
 import os
 import sys
 
 from mmciftools import _cif
+
+
+USAGE = 2  # the exit status of a mistake on the command line
 
 
 class UsageError(Exception):
@@ -38,10 +47,42 @@ class UsageError(Exception):
 
 
 def fail(doc, message):
-    """Print an error and the usage text, then exit with status 1."""
+    """Print an error and the usage text, then exit with status 2."""
     sys.stderr.write('ERROR!! {}\n'.format(message))
     sys.stderr.write(doc)
-    sys.exit(1)
+    sys.exit(USAGE)
+
+
+def take_flag(args, flag):
+    """(whether flag is in args, args without it): for flags such as --json,
+    taken out before the arguments are parsed."""
+    rest = [arg for arg in args if arg != flag]
+    return len(rest) < len(args), rest
+
+
+def output_json(make, *args, fhandle=None):
+    """Write the data that make(*args) returns, as (data, exit status), to
+    stdout as JSON (one document, then a newline), and exit with that status.
+
+    CIFErrors are reported as by output() (exit 1, no JSON).
+    """
+    try:
+        data, status = make(*args)
+    except _cif.CIFError as err:
+        sys.stderr.write('ERROR!! {}\n'.format(err))
+        sys.exit(1)
+    finally:
+        if fhandle is not None:
+            fhandle.close()
+    out = _cif.stdout()
+    try:
+        out.write(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
+        out.flush()
+    except OSError as err:
+        if not _cif.pipe_closed(err):
+            raise
+        _cif.silence_stdout()
+    sys.exit(status)
 
 
 def parse_args(args, doc, takes_option=True, needs_option=False):
@@ -83,7 +124,7 @@ def parse_args(args, doc, takes_option=True, needs_option=False):
         if sys.stdin.isatty():
             if option is None and not needs_option and not rest:
                 sys.stderr.write(doc)
-                sys.exit(1)
+                sys.exit(USAGE)
             fail(doc, 'No data to process!')
         return _cif.stdin(), option, scheme
     if not os.path.isfile(path):
@@ -116,7 +157,7 @@ def parse_files(args, doc, minimum=1, takes_option=False):
         fail(doc, 'This tool takes no options: {!r}'.format('-' + option))
     if not paths and not args:
         sys.stderr.write(doc)
-        sys.exit(1)
+        sys.exit(USAGE)
     if len(paths) < minimum:
         fail(doc, 'This tool needs at least {} file{}.'.format(minimum, 's' if minimum > 1 else ''))
     for path in paths:

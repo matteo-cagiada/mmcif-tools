@@ -18,6 +18,7 @@ nav = [
   { "Installation" = "installation.md" },
   { "Things to know about mmCIF" = "mmcif.md" },
   { "Usage examples and tips" = "usage.md" },
+  { "From Python" = "python.md" },
   { "Tool reference" = "tools.md" },
   { "Coming from pdb-tools" = "pdb-tools.md" },
   { "AI agents" = "agents.md" },

@@ -55,6 +55,7 @@ PAGES = [
     ('index.md', None, ['', 'Tools']),
     ('installation.md', 'Installation', ['Installation', 'Extra tools']),
     ('usage.md', 'Usage examples and tips', ['Usage examples and tips']),
+    ('python.md', 'Using mmcif-tools from Python', ['Using mmcif-tools from Python']),
     ('mmcif.md', 'Things to know about mmCIF', ['Things to know about mmCIF']),
     ('pdb-tools.md', 'Coming from pdb-tools', ['Coming from pdb-tools']),
     ('agents.md', 'Using mmcif-tools with AI agents', ['Using mmcif-tools with AI agents']),
@@ -68,7 +69,9 @@ SKILL = os.path.join(ROOT, 'skills', 'mmcif-tools', 'SKILL.md')
 LLMS_PAGES = [
     ('index.md', 'Overview', 'what mmcif-tools is, the tools, and the files it reads'),
     ('installation.md', 'Installation', 'pip install, requirements, and checking an installation'),
-    ('usage.md', 'Usage examples and tips', 'pipelines for common tasks, and files for prediction and MD programs'),
+    ('usage.md', 'Usage examples and tips', 'pipelines for common tasks, JSON reports, exit status, and files for '
+                                            'prediction and MD programs'),
+    ('python.md', 'Using mmcif-tools from Python', 'run, pipeline and report: the tools from Python'),
     ('mmcif.md', 'Things to know about mmCIF', 'author and label identifiers, metadata that follows the edits, '
                                                'entities'),
     ('tools.md', 'Tool reference', 'the --help text of every tool, by group'),

@@ -88,6 +88,7 @@ CHECKS = [
     ([['mmcif_delmeta'], ['mmcif_info']], 'Entity:\t1\tpolymer'),
     ([['mmcif_topdb']], 'TER       7      SER A  11'),
     ([['mmcif_tidy'], ['mmcif_validate']], 'the file looks valid'),
+    ([['mmcif_wc', '--json']], '"atoms": 6,'),
 ]
 
 
@@ -151,6 +152,12 @@ def main():
         failed += 1
     else:
         print('ok      mmcif-tools lists the {} commands'.format(len(names)))
+    code, out, err = run(['mmcif_selchain', '-A', 'no such file.cif'], '')
+    if code != 2 or 'ERROR!!' not in err:
+        print('FAILED  a mistake on the command line exits with 2 (got {})'.format(code))
+        failed += 1
+    else:
+        print('ok      a mistake on the command line exits with 2')
     code, out, err = run(['mmcif-tools', '--version'], '')
     if code != 0 or out != 'mmcif-tools {}\n'.format(VERSION):
         print('FAILED  mmcif-tools --version: {!r} {}'.format(out, err.strip()))
