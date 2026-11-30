@@ -39,8 +39,16 @@ has (each data block in turn):
     Assembly        one line per biological assembly (see mmcif_assembly):
                     id, number of chains and description
 
+With --json, prints the same as one JSON object, {"blocks": [...]}, with
+one object per data block: block, entry, title, keywords, methods,
+resolution, r_work, r_free (numbers), deposited, released, revised,
+organisms, model_quality, entities (id, type, copies, chains, label_chains,
+residues, name) and assemblies (id, chains, details, description). Items
+the file does not have are null (or empty lists).
+
 Usage:
     mmcif_info <cif file>
+    mmcif_info --json <cif file>
 
 Example:
     mmcif_info 1abc.cif
@@ -98,6 +106,100 @@ def _plural(word, names):
     return '{}{} {}'.format(word, '' if len(names) == 1 else 's', ', '.join(names))
 
 
+def _number(value):
+    """A CIF value as a number (None if it is not one)."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _count(value):
+    """A CIF value as a whole number (None if it is not one)."""
+    return int(value) if value is not None and value.isdigit() else None
+
+
+def _resolution(tables):
+    return (_first(tables, '_refine', 'ls_d_res_high')
+            or _first(tables, '_em_3d_reconstruction', 'resolution')
+            or _first(tables, '_reflns', 'd_resolution_high'))
+
+
+def _organisms(tables):
+    organisms = []
+    for category, column in (('_entity_src_gen', 'pdbx_gene_src_scientific_name'),
+                             ('_entity_src_nat', 'pdbx_organism_scientific'),
+                             ('_pdbx_entity_src_syn', 'organism_scientific')):
+        organisms += [o for o in _values(tables, category, column) if o not in organisms]
+    return organisms
+
+
+def _quality(tables):
+    """[(metric name or None, value)] of the global scores of models."""
+    metrics = {row.get('id'): row for row in tables.get('_ma_qa_metric', ())}
+    out = []
+    for row in tables.get('_ma_qa_metric_global', ()):
+        metric = metrics.get(row.get('metric_id'))
+        out.append((_clean(metric.get('name')) if metric is not None else None, _clean(row.get('metric_value'))))
+    return out
+
+
+def _entity_tables(tables):
+    """({entity: author chains as in _entity_poly}, {entity: residues}, {entity: [label chains]})."""
+    chains, residues = {}, {}
+    for row in tables.get('_entity_poly', ()):
+        strands = _clean(row.get('pdbx_strand_id'))
+        if strands:
+            chains[row.get('entity_id')] = strands.replace(',', ', ')
+    for row in tables.get('_entity_poly_seq', ()):
+        residues[row.get('entity_id')] = residues.get(row.get('entity_id'), 0) + 1
+    asyms = {}
+    for row in tables.get('_struct_asym', ()):
+        asyms.setdefault(row.get('entity_id'), []).append(row.get('id'))
+    return chains, residues, asyms
+
+
+def describe(tables, block):
+    """The summary of one data block, as a dict (--json)."""
+    dates = _values(tables, '_pdbx_audit_revision_history', 'revision_date')
+    chains, residues, asyms = _entity_tables(tables)
+    entities = []
+    for row in tables.get('_entity', ()):
+        entity = row.get('id')
+        entities.append({
+            'id': entity,
+            'type': _clean(row.get('type')),
+            'copies': _count(_clean(row.get('pdbx_number_of_molecules'))),
+            'chains': chains[entity].split(', ') if entity in chains else [],
+            'label_chains': asyms.get(entity, []),
+            'residues': residues.get(entity),
+            'name': _clean(row.get('pdbx_description')),
+        })
+    assemblies = [{'id': row.get('id'),
+                   'chains': _count(_clean(row.get('oligomeric_count'))),
+                   'details': _clean(row.get('oligomeric_details')),
+                   'description': _clean(row.get('details'))}
+                  for row in tables.get('_pdbx_struct_assembly', ())]
+    return {
+        'block': block,
+        'entry': _first(tables, '_entry', 'id') or block,
+        'title': _first(tables, '_struct', 'title'),
+        'keywords': _first(tables, '_struct_keywords', 'pdbx_keywords'),
+        'methods': _values(tables, '_exptl', 'method'),
+        'resolution': _number(_resolution(tables)),
+        'r_work': _number(_first(tables, '_refine', 'ls_R_factor_R_work')),
+        'r_free': _number(_first(tables, '_refine', 'ls_R_factor_R_free')),
+        'deposited': _first(tables, '_pdbx_database_status', 'recvd_initial_deposition_date'),
+        'released': dates[0] if dates else None,
+        'revised': dates[-1] if len(dates) > 1 else None,
+        'organisms': _organisms(tables),
+        'model_quality': [{'name': name, 'value': _number(value) if _number(value) is not None else value}
+                          for name, value in _quality(tables)],
+        'entities': entities,
+        'assemblies': assemblies,
+    }
+
+
 def summary(tables, block):
     """The lines for one data block."""
     lines = []
@@ -110,9 +212,7 @@ def summary(tables, block):
     add('Title', _first(tables, '_struct', 'title'))
     add('Keywords', _first(tables, '_struct_keywords', 'pdbx_keywords'))
     add('Method', ', '.join(_values(tables, '_exptl', 'method')))
-    resolution = (_first(tables, '_refine', 'ls_d_res_high')
-                  or _first(tables, '_em_3d_reconstruction', 'resolution')
-                  or _first(tables, '_reflns', 'd_resolution_high'))
+    resolution = _resolution(tables)
     add('Resolution', resolution and resolution + ' A')
     add('R-work', _first(tables, '_refine', 'ls_R_factor_R_work'))
     add('R-free', _first(tables, '_refine', 'ls_R_factor_R_free'))
@@ -120,30 +220,12 @@ def summary(tables, block):
     dates = _values(tables, '_pdbx_audit_revision_history', 'revision_date')
     add('Released', dates[0] if dates else None)
     add('Revised', dates[-1] if len(dates) > 1 else None)
-    organisms = []
-    for category, column in (('_entity_src_gen', 'pdbx_gene_src_scientific_name'),
-                             ('_entity_src_nat', 'pdbx_organism_scientific'),
-                             ('_pdbx_entity_src_syn', 'organism_scientific')):
-        organisms += [o for o in _values(tables, category, column) if o not in organisms]
-    add('Organisms', ', '.join(organisms))
+    add('Organisms', ', '.join(_organisms(tables)))
 
-    metrics = {row.get('id'): row for row in tables.get('_ma_qa_metric', ())}
-    for row in tables.get('_ma_qa_metric_global', ()):
-        metric = metrics.get(row.get('metric_id'))
-        name = _clean(metric.get('name')) if metric is not None else None
-        add('Model quality', ' '.join(v for v in (name or 'score', _clean(row.get('metric_value')))
-                                      if v))
+    for name, value in _quality(tables):
+        add('Model quality', ' '.join(v for v in (name or 'score', value) if v))
 
-    chains, residues = {}, {}
-    for row in tables.get('_entity_poly', ()):
-        strands = _clean(row.get('pdbx_strand_id'))
-        if strands:
-            chains[row.get('entity_id')] = strands.replace(',', ', ')
-    for row in tables.get('_entity_poly_seq', ()):
-        residues[row.get('entity_id')] = residues.get(row.get('entity_id'), 0) + 1
-    asyms = {}
-    for row in tables.get('_struct_asym', ()):
-        asyms.setdefault(row.get('entity_id'), []).append(row.get('id'))
+    chains, residues, asyms = _entity_tables(tables)
     for row in tables.get('_entity', ()):
         entity = row.get('id')
         copies = _clean(row.get('pdbx_number_of_molecules'))
@@ -163,26 +245,40 @@ def summary(tables, block):
     return lines
 
 
-def run(fhandle, scheme=None):
-    """Yield the summary lines."""
+def blocks(fhandle):
+    """Yield (tables, name) for each data block: tables are {category: [rows]}."""
     tables, block = None, None
     for ev in _cif.parse(fhandle, CATEGORIES):
         if type(ev) is _cif.Row:
             tables.setdefault(ev.loop.category.lower(), []).append(ev)
         elif type(ev) is _cif.DataBlock:
             if tables is not None:
-                for line in summary(tables, block):
-                    yield line
-                yield '\n'
+                yield tables, block
             tables, block = {}, ev.name
     if tables is None:
         raise _cif.CIFError('No data block in the input')
-    for line in summary(tables, block):
-        yield line
+    yield tables, block
+
+
+def run(fhandle, scheme=None):
+    """Yield the summary lines."""
+    for i, (tables, block) in enumerate(blocks(fhandle)):
+        if i:
+            yield '\n'
+        for line in summary(tables, block):
+            yield line
+
+
+def as_data(fhandle):
+    """({"blocks": [the summary of each data block]}, exit status 0), for --json."""
+    return {'blocks': [describe(tables, block) for tables, block in blocks(fhandle)]}, 0
 
 
 def main():
-    fhandle = check_input(sys.argv[1:])
+    as_json, args = _cli.take_flag(sys.argv[1:], '--json')
+    fhandle = check_input(args)
+    if as_json:
+        _cli.output_json(as_data, fhandle, fhandle=fhandle)
     _cli.output_text(_cli.lazy(run, fhandle), fhandle)
 
 

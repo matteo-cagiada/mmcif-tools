@@ -22,6 +22,10 @@ Writes the pages of the documentation website (docs/, built by zensical.toml):
   console script of pyproject.toml must be in one of the GROUPS below.
 - the other pages from the sections of README.md (see PAGES) and from
   CHANGELOG.md, so that the README stays the one place to edit that text.
+- web/llms.txt and web/llms-full.txt, the documentation for language models
+  (https://llmstxt.org), served at the root of the website.
+- skills/mmcif-tools/SKILL.md, the skill for AI agents (mmciftools/_skill.py),
+  which `mmcif-tools skill` also prints.
 
 CI checks that the pages are up to date (--check), so run this after
 changing a help text, the README or the changelog, or adding a tool.
@@ -51,25 +55,34 @@ PAGES = [
     ('index.md', None, ['', 'Tools']),
     ('installation.md', 'Installation', ['Installation', 'Extra tools']),
     ('usage.md', 'Usage examples and tips', ['Usage examples and tips']),
+    ('python.md', 'Using mmcif-tools from Python', ['Using mmcif-tools from Python']),
     ('mmcif.md', 'Things to know about mmCIF', ['Things to know about mmCIF']),
     ('pdb-tools.md', 'Coming from pdb-tools', ['Coming from pdb-tools']),
+    ('agents.md', 'Using mmcif-tools with AI agents', ['Using mmcif-tools with AI agents']),
     ('about.md', 'Citation and license', ['Citation and changes', 'Acknowledgements', 'License']),
+]
+RAW = 'https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/'  # the files of the repository
+WEB = os.path.join(ROOT, 'web')
+SKILL = os.path.join(ROOT, 'skills', 'mmcif-tools', 'SKILL.md')
+
+# The pages of llms.txt, in reading order: (file in docs/, title, what it holds). llms-full.txt holds them in full.
+LLMS_PAGES = [
+    ('index.md', 'Overview', 'what mmcif-tools is, the tools, and the files it reads'),
+    ('installation.md', 'Installation', 'pip install, requirements, and checking an installation'),
+    ('usage.md', 'Usage examples and tips', 'pipelines for common tasks, JSON reports, exit status, and files for '
+                                            'prediction and MD programs'),
+    ('python.md', 'Using mmcif-tools from Python', 'run, pipeline and report: the tools from Python'),
+    ('mmcif.md', 'Things to know about mmCIF', 'author and label identifiers, metadata that follows the edits, '
+                                               'entities'),
+    ('tools.md', 'Tool reference', 'the --help text of every tool, by group'),
+    ('pdb-tools.md', 'Coming from pdb-tools', 'how the pdb-tools scripts map to mmcif-tools'),
+    ('agents.md', 'Using mmcif-tools with AI agents', 'the agent skill, and how to install it'),
+    ('about.md', 'Citation and license', 'how to cite mmcif-tools'),
 ]
 GENERATED = ('<!-- Generated from {} by tools/make_docs.py: edit {} and run python tools/make_docs.py. -->\n\n')
 
-GROUPS = [
-    ('Fetch / convert', ['fetch', 'topdb', 'frompdb']),
-    ('Select / delete', ['selchain', 'delchain', 'selres', 'delres', 'selresname', 'delresname',
-                         'selatom', 'selelem', 'delelem', 'selhetatm', 'delhetatm', 'selentity',
-                         'delentity', 'selaltloc', 'selmodel', 'head', 'delmeta', 'keepcoord', 'intersect']),
-    ('Edit', ['chain', 'rplchain', 'reres', 'shiftres', 'fixinsert', 'delinsertion', 'reatom',
-              'rplresname', 'uniqname', 'element', 'b', 'occ']),
-    ('Identifiers', ['label2auth', 'auth2label']),
-    ('Models, files and assemblies', ['splitchain', 'splitmodel', 'mkensemble', 'chkensemble',
-                                      'merge', 'assembly']),
-    ('Categories and data blocks', ['cat', 'delcat', 'keepcat', 'rebuildmeta', 'blocks']),
-    ('Inspect / format', ['info', 'wc', 'tofasta', 'gap', 'sort', 'tidy', 'validate']),
-]
+# The groups of the tool reference (also those of the `mmcif-tools` list and of the in-browser menu).
+from mmciftools._catalog import GROUPS  # noqa: E402
 
 
 def console_scripts():
@@ -206,11 +219,74 @@ def site_pages():
     return pages
 
 
+def summary():
+    """The one-line description of mmcif-tools at the top of llms.txt and llms-full.txt."""
+    from mmciftools import __version__
+    return ('> {} small command-line tools that select, delete, edit, convert and inspect mmCIF (PDBx/mmCIF) files, '
+            'chained with Unix pipes, in the style of pdb-tools. Python 3.9 or newer, standard library only: '
+            '`python -m pip install mmcif-tools`. Version {}.\n\n'.format(len(console_scripts()), __version__))
+
+
+INTRO = ('Each tool is a command, `mmcif_<name>`, that reads one mmCIF file (or standard input) and writes to '
+         'standard output. `mmcif-tools` lists the tools, `mmcif_<name> --help` prints the usage of one, and '
+         '`mmcif-tools skill` prints instructions for AI agents. Every edit keeps the other tables of the file '
+         '(sequences, entities, links, assemblies) in step with the atoms.\n\n')
+
+
+def llms_txt():
+    """The text of web/llms.txt: what mmcif-tools is, and links to the pages as Markdown."""
+    out = ['# mmcif-tools\n\n', summary(), INTRO, '## Docs\n\n',
+           '- [Full documentation]({}llms-full.txt): the pages below in one plain-text file\n'.format(SITE)]
+    out.extend('- [{}]({}docs/{}): {}\n'.format(title, RAW, page, about) for page, title, about in LLMS_PAGES)
+    out.append('- [Agent skill]({}skills/mmcif-tools/SKILL.md): a SKILL.md for AI coding agents, also printed by '
+               '`mmcif-tools skill`\n'.format(RAW))
+    out.append('\n## Optional\n\n')
+    out.append('- [Changelog]({}docs/changelog.md): the changes in each version\n'.format(RAW))
+    out.append('- [Source code]({}): GitHub repository and issue tracker\n'.format(REPOSITORY))
+    out.append('- [Browser version]({}app/): the tools in a web page, for people\n'.format(SITE))
+    return ''.join(out)
+
+
+def absolute(text, page):
+    """text (a page of docs/) with its links to the other pages made absolute, for llms-full.txt."""
+    def url(name):
+        return DOCUMENTATION + ('' if name == 'index' else name + '/')
+
+    def link(match):
+        target = match.group(1)
+        if re.match(r'[a-z]+:', target):
+            return match.group(0)
+        path, sep, anchor = target.partition('#')
+        name = path[:-len('.md')] if path.endswith('.md') else (page[:-len('.md')] if not path else None)
+        if name is None:
+            return match.group(0)
+        return '](' + url(name) + sep + anchor + ')'
+    return ''.join(line if code else re.sub(r'\]\(([^)\s]+)\)', link, line) for line, code in code_lines(text))
+
+
+def llms_full_txt(pages):
+    """The text of web/llms-full.txt: the pages of LLMS_PAGES in full ({name: text of docs/name})."""
+    out = ['# mmcif-tools\n\n', summary(), INTRO,
+           'This file holds the documentation of mmcif-tools, as on {}, in one plain-text file.\n'.format(
+               DOCUMENTATION)]
+    for page, _, _ in LLMS_PAGES:
+        text = pages[page]
+        if text.startswith('<!--'):
+            text = text.split('\n\n', 1)[1]
+        out.append('\n\n' + absolute(text, page).rstrip('\n') + '\n')
+    return ''.join(out)
+
+
 def outputs():
     """{path: text} of every page this script writes."""
-    pages = {OUTPUT: render()}
-    pages.update((os.path.join(DOCS, name), text) for name, text in site_pages().items())
-    return pages
+    from mmciftools import _skill
+    pages = site_pages()
+    pages['tools.md'] = render()
+    out = {os.path.join(DOCS, name): text for name, text in pages.items()}
+    out[os.path.join(WEB, 'llms.txt')] = llms_txt()
+    out[os.path.join(WEB, 'llms-full.txt')] = llms_full_txt(pages)
+    out[SKILL] = _skill.skill()
+    return out
 
 
 def main(argv=None):
@@ -233,8 +309,8 @@ def main(argv=None):
     if argv:
         sys.stderr.write(__doc__)
         return 1
-    os.makedirs(DOCS, exist_ok=True)
     for path, text in pages.items():
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8', newline='\n') as fh:
             fh.write(text)
         print('wrote {}'.format(os.path.relpath(path, ROOT)))

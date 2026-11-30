@@ -33,8 +33,14 @@ records are counted separately, and the altloc and insertion-code flags
 look at ATOM records. The lists printed with [a] and [h] give atom names
 and HETATM residue names (pdb_wc prints padded atom names for both).
 
+With --json, prints every count as one JSON object, whatever the option:
+models, model_ids, chains, chain_ids, residues, residue_names, atoms,
+atom_names, hetatm, hetatm_residue_names, altlocs and insertion_codes
+(residues and atoms are ATOM records, as above).
+
 Usage:
     mmcif_wc [-<option>] <cif file>
+    mmcif_wc --json <cif file>
 
 Example:
     mmcif_wc 1abc.cif
@@ -141,8 +147,32 @@ def run(fhandle, option='', scheme=None):
     return lines
 
 
+def as_data(fhandle, scheme=None):
+    """(every count, as a dict for --json; exit status 0)."""
+    s = summarize(fhandle, scheme)
+    models = sorted(s['models'], key=lambda m: (_atoms.as_int(m) is None, _atoms.as_int(m), m))
+    data = {
+        'models': len(models) or 1,
+        'model_ids': models,
+        'chains': len(s['chains']),
+        'chain_ids': sorted({c[1] for c in s['chains']}),
+        'residues': len(s['residues']),
+        'residue_names': sorted({r[1] for r in s['residues']}),
+        'atoms': len(s['atoms']),
+        'atom_names': sorted({a[1] for a in s['atoms']}),
+        'hetatm': len(s['hetatm']),
+        'hetatm_residue_names': sorted({h[3] for h in s['hetatm']}),
+        'altlocs': s['altloc'],
+        'insertion_codes': s['icode'],
+    }
+    return data, 0
+
+
 def main():
-    fhandle, option, scheme = check_input(sys.argv[1:])
+    as_json, args = _cli.take_flag(sys.argv[1:], '--json')
+    fhandle, option, scheme = check_input(args)
+    if as_json:
+        _cli.output_json(as_data, fhandle, scheme, fhandle=fhandle)
     _cli.output_text(_cli.lazy(run, fhandle, option, scheme), fhandle)
 
 

@@ -7,7 +7,8 @@ python -m pip install mmcif-tools
 ```
 
 There are no runtime dependencies. For tab completion of the `mmcif_*` commands, open a new terminal after
-installing (or run `rehash` in an open zsh terminal).
+installing (or run `rehash` in an open zsh terminal). `mmcif-tools` then lists the tools, with one line each, and
+`mmcif_<name> --help` prints a tool's usage and examples.
 
 The extra tools below are in the repository, not in the package. To install from the repository instead,
 `python tools/smoke_test.py` then checks the installation: every command runs, and a few pipelines give the

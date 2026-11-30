@@ -1138,8 +1138,14 @@ id is not part of it (mmCIF atom ids are unique across models, so every
 ensemble would differ). Differences are written to stderr as by
 pdb_chkensemble, one atom per line; the exit status is 1 if models differ.
 
+With --json, prints one JSON object on stdout: models (their numbers),
+consistent, and differences, each with the two models and the atoms found
+in only one of them (only_in: {model: [chain:resname number:atom...]}).
+The exit status is the same.
+
 Usage:
     mmcif_chkensemble <cif file>
+    mmcif_chkensemble --json <cif file>
 
 Example:
     mmcif_chkensemble 1abc.cif
@@ -1371,8 +1377,12 @@ order) and nothing else. Names are case-insensitive, as in CIF; reading
 stops once every requested block has been written, so extracting one
 component from the whole Chemical Component Dictionary is quick.
 
+With --json (and no names), prints the list as one JSON object:
+{"blocks": [names]}.
+
 Usage:
     mmcif_blocks [-<name>[,<name>...]] <cif file>
+    mmcif_blocks --json <cif file>
 
 Example:
     mmcif_blocks components.cif              # lists the blocks
@@ -1412,8 +1422,16 @@ has (each data block in turn):
     Assembly        one line per biological assembly (see mmcif_assembly):
                     id, number of chains and description
 
+With --json, prints the same as one JSON object, {"blocks": [...]}, with
+one object per data block: block, entry, title, keywords, methods,
+resolution, r_work, r_free (numbers), deposited, released, revised,
+organisms, model_quality, entities (id, type, copies, chains, label_chains,
+residues, name) and assemblies (id, chains, details, description). Items
+the file does not have are null (or empty lists).
+
 Usage:
     mmcif_info <cif file>
+    mmcif_info --json <cif file>
 
 Example:
     mmcif_info 1abc.cif
@@ -1444,8 +1462,14 @@ records are counted separately, and the altloc and insertion-code flags
 look at ATOM records. The lists printed with [a] and [h] give atom names
 and HETATM residue names (pdb_wc prints padded atom names for both).
 
+With --json, prints every count as one JSON object, whatever the option:
+models, model_ids, chains, chain_ids, residues, residue_names, atoms,
+atom_names, hetatm, hetatm_residue_names, altlocs and insertion_codes
+(residues and atoms are ATOM records, as above).
+
 Usage:
     mmcif_wc [-<option>] <cif file>
+    mmcif_wc --json <cif file>
 
 Example:
     mmcif_wc 1abc.cif
@@ -1513,8 +1537,14 @@ locations is not compared with the first.
 
 Chains and residue numbers are auth identifiers (label ones with --label).
 
+With --json, prints one JSON object: count, and gaps, each with its model,
+chain, the residues before and after it (resname, number, icode), and the
+distance between their alpha carbons (in A; null for a gap in the
+numbering only).
+
 Usage:
     mmcif_gap <cif file>
+    mmcif_gap --json <cif file>
 
 Example:
     mmcif_gap 1abc.cif
@@ -1623,8 +1653,14 @@ prediction programs read (files written by other programs often lack them):
 Prints one line per problem (the first 20 of each kind) and a summary.
 The exit status is 1 if there are errors, 0 otherwise.
 
+With --json, prints the report as one JSON object: valid, errors and
+warnings (the numbers), problems (level, kind, line or null, message: the
+first 20 of each kind) and not_shown (level, kind and number of the
+problems left out). The exit status is the same.
+
 Usage:
     mmcif_validate <cif file>
+    mmcif_validate --json <cif file>
 
 Example:
     mmcif_validate 1abc.cif

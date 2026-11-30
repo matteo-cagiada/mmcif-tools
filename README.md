@@ -113,7 +113,13 @@ mmcif_delcat '-_pdbx_validate*,_struct_conf,_struct_sheet_range' 4hhb.cif > 4hhb
 - Each tool takes at most one option (starting with `-`) and one file, and reads stdin when no file is given, so
   tools chain with pipes. Negative numbers need a double dash (`mmcif_shiftres --5`).
 - `--help` prints a tool's usage (not `-h`, which is a real option of some tools, e.g. `mmcif_wc -h`).
-- Errors go to stderr as `ERROR!! ...`, with exit status 1.
+- Errors go to stderr as `ERROR!! ...`. The exit status is 0 on success; 1 when the input cannot be processed (a CIF
+  error, or a refusal such as `mmcif_topdb` on a structure the PDB format cannot hold) or a check fails
+  (`mmcif_validate`, `mmcif_chkensemble`); and 2 for a mistake on the command line (an invalid option, a missing
+  file), followed by the usage.
+- **Reports as JSON.** With `--json`, `mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`, `mmcif_chkensemble`
+  and `mmcif_blocks` print their report as one JSON object, for scripts and programs (the keys are in each tool's
+  `--help`): `mmcif_info --json 4hhb.cif`.
 - Rows a tool does not change are written back byte-for-byte. In changed rows, only the edited values are
   rewritten, and the other columns keep their alignment.
 - To remove ligands and waters, select by entity (`mmcif_delentity -non-polymer,water`) rather than by HETATM
@@ -141,6 +147,44 @@ mmcif_delcat '-_pdbx_validate*,_struct_conf,_struct_sheet_range' 4hhb.cif > 4hhb
   PDBFixer rebuilds them as missing residues. `mmcif_delmeta -all` drops the sequences as well.
 - **OpenMM takes `_cell` as the periodic box.** Cryo-EM and NMR entries often carry a placeholder cell of 1 Å;
   remove it with `mmcif_delcat -_cell,_symmetry`, or set the box when solvating.
+
+## Using mmcif-tools from Python
+
+The tools also run from Python, in the same process, and give the same results as on the command line, byte for
+byte:
+
+```python
+import mmciftools
+
+# One tool, with the arguments of its command line: the output comes back as text
+text = mmciftools.run('selchain', '-A', '4hhb.cif')
+text = mmciftools.run('delentity', '-non-polymer,water', input=text)
+
+# Several tools in a row, the last writing to a file
+mmciftools.pipeline('selaltloc', 'delentity -non-polymer,water', 'reres -1',
+                    path='4hhb.cif', output='clean.cif')
+
+# Reports as dictionaries (the --json output of the tool)
+info = mmciftools.report('info', '4hhb.cif')
+print(info['blocks'][0]['resolution'])  # 1.74
+check = mmciftools.report('validate', 'clean.cif')
+print(check['valid'], check['warnings'])
+```
+
+- `run(tool, *args, input=None, output=None, cwd=None)` returns the output as text, or writes it to `output`. The
+  tool reads the file named in `args`, or else `input`: text, or bytes (gzip-compressed or not). Tools are named
+  with or without `mmcif_`.
+- `pipeline(*steps, path=None, input=None, output=None)` runs steps such as `'selchain -A'` (or
+  `['selchain', '-A']`) one after the other, each reading the output of the one before.
+- `report(tool, *args, input=None)` runs `mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`,
+  `mmcif_chkensemble` or `mmcif_blocks` with `--json` and returns the report as a dictionary.
+- `call(...)` takes the arguments of `run()` and returns a `Result` (`status`, `stdout`, `stderr`) whatever the
+  exit status; `tools()` lists the tools.
+- A failure raises `mmciftools.ToolError`, with the tool's `message` and exit `status`. What a tool prints as a
+  warning comes as a `mmciftools.ToolWarning` (see Python's `warnings` module). The split tools write their files
+  in `cwd`, the current directory by default.
+- The calls redirect the standard streams of the process, so they run one at a time (a lock keeps threads from
+  overlapping). To run tools in parallel, run the commands in subprocesses.
 
 ## Coming from pdb-tools
 
@@ -362,7 +406,8 @@ python -m pip install mmcif-tools
 ```
 
 There are no runtime dependencies. For tab completion of the `mmcif_*` commands, open a new terminal after
-installing (or run `rehash` in an open zsh terminal).
+installing (or run `rehash` in an open zsh terminal). `mmcif-tools` then lists the tools, with one line each, and
+`mmcif_<name> --help` prints a tool's usage and examples.
 
 The extra tools below are in the repository, not in the package. To install from the repository instead,
 `python tools/smoke_test.py` then checks the installation: every command runs, and a few pipelines give the
@@ -394,6 +439,39 @@ python tools/smoke_test.py
 - **`tools/smoke_test.py`** checks an installation (see
   [Installation](https://matteo-cagiada.github.io/mmcif-tools/docs/installation/)).
 
+## Using mmcif-tools with AI agents
+
+AI coding agents (Claude Code, Codex, Cursor and others) run mmcif-tools like any other command-line program. Three
+things help them find and use the right tool:
+
+- **`mmcif-tools`** lists the 54 tools with one line each, `mmcif-tools reference` prints every help text, and
+  `mmcif_<name> --help` prints one tool's usage and examples.
+- **[llms.txt](https://matteo-cagiada.github.io/mmcif-tools/llms.txt)** and
+  **[llms-full.txt](https://matteo-cagiada.github.io/mmcif-tools/llms-full.txt)** give the documentation as plain
+  text, for agents that read the web.
+- **An agent skill**, printed by `mmcif-tools skill` (also [in the repository](skills/mmcif-tools/SKILL.md)): when
+  to use the tools, recipes for common tasks, the pitfalls of mmCIF, how to check a result, and how to credit
+  mmcif-tools.
+
+To install the skill for Claude Code, for all your projects:
+
+```bash
+mkdir -p ~/.claude/skills/mmcif-tools
+mmcif-tools skill > ~/.claude/skills/mmcif-tools/SKILL.md
+```
+
+For agents that read an `AGENTS.md` file in the project instead, add the skill's text to it:
+
+```bash
+mmcif-tools skill --body >> AGENTS.md
+```
+
+Run the command again after upgrading mmcif-tools, so that the skill matches the version installed.
+
+The skill asks the agent to tell you which mmcif-tools commands it ran. When the results go into a paper, a report or
+a shared pipeline, it also asks the agent to suggest citing mmcif-tools, with the reference from `mmcif-tools cite`,
+and to add it only if you agree. The tools themselves never print messages addressed to agents.
+
 ## Citation and changes
 
 If you use mmcif-tools in your research, please cite the software with its Zenodo DOI,
@@ -418,8 +496,8 @@ In BibTeX, for version 0.3.1:
 }
 ```
 
-For another version, use its number and the DOI on its Zenodo page (`python -m pip show mmcif-tools` prints the
-version you have installed).
+For another version, use its number and the DOI on its Zenodo page (`mmcif-tools --version` prints the version you
+have installed, and `mmcif-tools cite` the reference with it).
 
 The changes between versions are in the [changelog](https://matteo-cagiada.github.io/mmcif-tools/docs/changelog/).
 [PLAN.md](https://github.com/matteo-cagiada/mmcif-tools/blob/main/PLAN.md) records the design decisions and the test

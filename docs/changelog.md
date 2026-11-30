@@ -5,6 +5,28 @@
 All notable changes to mmcif-tools. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 command names and options may still change.
 
+## Unreleased
+
+- **New command: `mmcif-tools`** (also `python -m mmciftools`) lists the 54 tools by group, with one line each.
+  `mmcif-tools --version` prints the version, `mmcif-tools cite` the reference to cite (text and BibTeX),
+  `mmcif-tools reference` every help text, and `mmcif-tools skill` the instructions for AI agents.
+- **A skill for AI agents** (`mmcif-tools skill`, or `skills/mmcif-tools/SKILL.md` in the repository): when to use
+  the tools, recipes, the pitfalls of mmCIF, how to check a result, and how to credit mmcif-tools. `--body` prints it
+  without its front matter, for an `AGENTS.md` file. See
+  [Using mmcif-tools with AI agents](agents.md).
+- **llms.txt and llms-full.txt** on the website: the documentation as plain text for language models, written by
+  `tools/make_docs.py` with the other pages.
+- **A Python API**: `mmciftools.run()`, `pipeline()` and `report()` run the tools in the same process, with the same
+  results as on the command line, byte for byte; a failure raises `mmciftools.ToolError`. See
+  [Using mmcif-tools from Python](python.md).
+- **`--json`** for the tools that print a report (`mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`,
+  `mmcif_chkensemble`, `mmcif_blocks`): the report as one JSON object. The text output is unchanged.
+- **Exit status 2 for a mistake on the command line** (an invalid option, an unexpected argument, a missing file),
+  instead of 1; 1 stays for input that cannot be processed and for failed checks. Scripts that test for 1 after a
+  usage error need updating.
+- `mmcif_gap` reports a file whose atoms have no coordinates (no `Cartn_x` column) as an error, instead of failing
+  with a Python traceback.
+
 ## 0.3.1 (2026-11-29): mmcif_delmeta leaves no links to deleted tables
 
 - **`mmcif_delmeta` no longer leaves columns that point to the tables it deletes.** In ModelCIF models (AlphaFold DB,

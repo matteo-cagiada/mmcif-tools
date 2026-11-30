@@ -72,7 +72,7 @@ def check_input(args):
         biounit, code = True, args[1]
     else:
         sys.stderr.write(__doc__)
-        sys.exit(1)
+        sys.exit(_cli.USAGE)
     if not (PDB_CODE.match(code) or PDB_EXTENDED.match(code) or AFDB_ID.match(code)):
         _cli.fail(__doc__, 'Invalid PDB code or AlphaFold DB id: {!r}'.format(code))
     if biounit and AFDB_ID.match(code):

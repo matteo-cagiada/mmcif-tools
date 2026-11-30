@@ -1313,3 +1313,61 @@ every atom count and re-read check passed. The failed checks are those of 0.2.0 
 
 Left: `mmcif_delmeta -all` keeps the atoms only, so 184 of the 200 outputs miss the tables the atoms point to
 (`_entity`, `_chem_comp`, `_atom_type`, ...), as with `mmcif_keepcoord`.
+
+## 20. AI agents (2026-11-30)
+
+Coding agents run command-line tools well, but pick them only when they know they exist, and credit them only when
+told to. So, in 0.4.0:
+
+- **One entry point.** `mmcif-tools` (`mmciftools/__main__.py`, also `python -m mmciftools`): the tools by group with
+  the first paragraph of their help, `--version`, `cite`, `reference` (every help text) and `skill`. An agent's first
+  move is `<package> --help`, which failed before. The groups moved from `tools/make_docs.py` to
+  `mmciftools/_catalog.py`, with the citation (concept DOI: a version's own DOI exists only after its release).
+  The tool commands are unchanged; `mmcif-tools` is not a tool, so `console_scripts()` (`mmcif_*` only) skips it.
+- **The documentation as plain text.** `web/llms.txt` (links to the Markdown pages in the repository) and
+  `web/llms-full.txt` (the pages in full, links made absolute), written by `tools/make_docs.py` and copied to the
+  root of the website by `docs.yml`.
+- **A skill** (`mmciftools/_skill.py`; `mmcif-tools skill`; `skills/mmcif-tools/SKILL.md`, written by
+  `make_docs.py`): when to use the tools, recipes, pitfalls (auth/label, `mmcif_delentity` rather than the HETATM
+  tools, case-sensitive chains, first data block, new chains, no dictionary check), checking (`diff`, `mmcif_wc`,
+  `mmcif_validate`) and credit. It ships in the package so that it matches the version installed.
+  `tests/test_main.py` runs every recipe on 4HHB (but `mmcif_fetch`) and checks it names only real tools.
+- **Credit through the skill, never through tool output.** The skill asks the agent to tell the user which commands
+  it ran and, for work others will read or reuse, to suggest the citation from `mmcif-tools cite` and add it only if
+  the user agrees. The tools print no messages addressed to agents: agents treat tool output as data, and an
+  instruction there reads as prompt injection.
+
+Next (section 3 of the plan): `--json` for the tools that print reports, documented exit codes, a small Python API,
+Bioconda and a BioContainers image, and perhaps an MCP server in a separate package.
+
+## 21. JSON reports, exit status and a Python API (2026-11-30)
+
+- **Exit status.** 0 success; 1 input that cannot be processed (CIFError, refusals) and failed checks
+  (`mmcif_validate`, `mmcif_chkensemble`); 2 a mistake on the command line: every `_cli.fail()` (all 42 calls
+  reject an option or argument), a tool started without input at a terminal, `mmcif_fetch` with the wrong number of
+  arguments, `mmcif-tools` with an unknown one. As argparse and grep do. pdb-tools exits 1 for everything; the
+  change is noted in the changelog.
+- **`--json`** (`_cli.take_flag`, `_cli.output_json`) on `mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`,
+  `mmcif_chkensemble` and `mmcif_blocks` (list only). Each builds its JSON from the values the text is made of
+  (`mmcif_info.describe`, `mmcif_wc.summarize`, `Report.as_dict`, `mmcif_gap.gaps`, `mmcif_chkensemble.differences`);
+  the text output is unchanged: the six tools gave the same bytes as before on the 23 test files (184 runs), but for
+  the one below. The keys are listed in each `--help`. `--json` is on a second usage line, so the browser page, which
+  reads the first, is unchanged. Numbers are numbers (resolution, R factors, counts), missing items null.
+- **`mmcif_gap` without coordinates** (`tests/data/text_fields.cif`): a traceback (KeyError 'cartn_x') before; now
+  `_atom_site has no Cartn_x column (needed here)`, exit 1. Found by the comparison above.
+- **Python API** (`mmciftools/api.py`; `run`, `pipeline`, `report`, `call`, `tools`, `ToolError`, `ToolWarning`,
+  loaded on first use from `mmciftools/__init__.py`). Each call runs the tool's `main()` with `sys.argv`, stdin,
+  stdout and stderr redirected, as `web/app/runner.py` does in the browser, so it is the command line, byte for byte,
+  with no second code path to keep in step. Input: a file in the arguments, or `input` (text, or bytes, gzip or not:
+  stdin on the command line is never gzip). Output: text, or a file (`output=`). Warnings on stderr become
+  `ToolWarning`. The standard streams are process-wide, so a lock serializes the calls; parallel work goes through
+  subprocesses. `tests/test_api.py` checks the results against the commands.
+
+Stress test of these features (2026-11-30; `../mmcif-tools-stress/run_stress_features.py`, the code of 235f90c in
+`venv_dev`, reports in `reports_features/`), on the 200 structures of stress test 1: every report tool with and
+without `--json` (2,400 runs: same status, JSON parses, values agree with the text); 19 command lines through
+`mmciftools.call()` and as commands (3,797 comparisons, 19.1 GB: same status, stdout bytes and stderr; 3 assemblies
+over 2 million atoms left out); a 4-tool pipeline through `pipeline()` and through the commands (199 the same bytes,
+9A1M stops at `mmcif_reres` in both). 6,996 command runs: none exited with 2; the 38 with 1 are refusals (`mmcif_topdb`
+26, `mmcif_assembly` 6, `mmcif_tofasta -seqres` 3, `mmcif_reres` and `mmcif_cat` on 9A1M, which has no auth_seq_id).
+No failure; 27 minutes with 4 processes.

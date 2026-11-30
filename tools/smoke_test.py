@@ -88,6 +88,7 @@ CHECKS = [
     ([['mmcif_delmeta'], ['mmcif_info']], 'Entity:\t1\tpolymer'),
     ([['mmcif_topdb']], 'TER       7      SER A  11'),
     ([['mmcif_tidy'], ['mmcif_validate']], 'the file looks valid'),
+    ([['mmcif_wc', '--json']], '"atoms": 6,'),
 ]
 
 
@@ -103,7 +104,7 @@ def installed():
         name = os.path.basename(str(f))
         if name.lower().endswith('.exe'):
             name = name[:-4]
-        if name.startswith('mmcif_') and '.' not in name and f.parent.name != 'mmciftools':
+        if name.startswith(('mmcif_', 'mmcif-tools')) and '.' not in name and f.parent.name != 'mmciftools':
             paths[name] = os.path.normpath(str(dist.locate_file(f)))
     return dist.version, paths
 
@@ -144,6 +145,25 @@ def main():
             print('FAILED  {} --help {}'.format(name, err.strip()))
             failed += 1
     print('{} commands answer --help'.format(len(names) - failed))
+    code, out, err = run(['mmcif-tools'], '')
+    listed = [n for n in names if '\n  {} '.format(n) in out]
+    if code != 0 or not out.startswith('mmcif-tools {}: '.format(VERSION)) or len(listed) != len(names):
+        print('FAILED  mmcif-tools lists {} of {} commands {}'.format(len(listed), len(names), err.strip()))
+        failed += 1
+    else:
+        print('ok      mmcif-tools lists the {} commands'.format(len(names)))
+    code, out, err = run(['mmcif_selchain', '-A', 'no such file.cif'], '')
+    if code != 2 or 'ERROR!!' not in err:
+        print('FAILED  a mistake on the command line exits with 2 (got {})'.format(code))
+        failed += 1
+    else:
+        print('ok      a mistake on the command line exits with 2')
+    code, out, err = run(['mmcif-tools', '--version'], '')
+    if code != 0 or out != 'mmcif-tools {}\n'.format(VERSION):
+        print('FAILED  mmcif-tools --version: {!r} {}'.format(out, err.strip()))
+        failed += 1
+    else:
+        print('ok      mmcif-tools --version')
     tmp = tempfile.mkdtemp()
     try:
         for steps, expected in CHECKS:

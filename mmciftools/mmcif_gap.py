@@ -27,8 +27,14 @@ locations is not compared with the first.
 
 Chains and residue numbers are auth identifiers (label ones with --label).
 
+With --json, prints one JSON object: count, and gaps, each with its model,
+chain, the residues before and after it (resname, number, icode), and the
+distance between their alpha carbons (in A; null for a gap in the
+numbering only).
+
 Usage:
     mmcif_gap <cif file>
+    mmcif_gap --json <cif file>
 
 Example:
     mmcif_gap 1abc.cif
@@ -52,9 +58,9 @@ def check_input(args):
     return fhandle, scheme
 
 
-def run(fhandle, scheme=None):
-    """Yield the report lines."""
-    gaps = 0
+def gaps(fhandle, scheme=None):
+    """Yield each gap as (model, chain, (resname, number, icode) before it, (resname, number, icode) after it,
+    distance between the alpha carbons, or None for a gap in the numbering only)."""
     prev = None  # (model, chain, resname, number, icode, x, y, z)
     for ev in _cif.parse(fhandle):
         if type(ev) is _cif.Row:
@@ -74,25 +80,50 @@ def run(fhandle, scheme=None):
                 if prev[3:5] == here[3:5]:
                     continue  # another alpha carbon of the same residue (altloc)
                 distance = sum((a - b) ** 2 for a, b in zip(prev[5:], here[5:])) ** 0.5
-                left = (prev[1], prev[2], '{}{}'.format(prev[3], prev[4]))
-                right = (here[1], here[2], '{}{}'.format(here[3], here[4]))
                 if distance > MAX_CA_DISTANCE:
-                    gaps += 1
-                    yield FMT_DISTANCE.format(*(left + (distance,) + right))
+                    yield model, here[1], prev[2:5], here[2:5], distance
                 elif here[3] not in (prev[3], prev[3] + 1):
-                    gaps += 1
-                    yield FMT_SEQUENCE.format(*(left + right))
+                    yield model, here[1], prev[2:5], here[2:5], None
             prev = here
         elif type(ev) is _cif.Loop:
             f = _atoms.Fields(ev, scheme)
             f.need('atom', 'chain', 'resnum', 'resname')
+            for column in ('Cartn_x', 'Cartn_y', 'Cartn_z'):
+                if column not in ev:
+                    raise _cif.CIFError('{} has no {} column (needed here)'.format(ev.category, column), ev.lineno)
             x, y, z = (ev.index(c) for c in ('Cartn_x', 'Cartn_y', 'Cartn_z'))
             prev = None
-    yield 'Found {} gap(s) in the structure\n'.format(gaps)
+
+
+def run(fhandle, scheme=None):
+    """Yield the report lines."""
+    count = 0
+    for _, chain, before, after, distance in gaps(fhandle, scheme):
+        count += 1
+        left = (chain, before[0], '{}{}'.format(before[1], before[2]))
+        right = (chain, after[0], '{}{}'.format(after[1], after[2]))
+        if distance is not None:
+            yield FMT_DISTANCE.format(*(left + (distance,) + right))
+        else:
+            yield FMT_SEQUENCE.format(*(left + right))
+    yield 'Found {} gap(s) in the structure\n'.format(count)
+
+
+def as_data(fhandle, scheme=None):
+    """({"count": n, "gaps": [...]}, exit status 0), for --json."""
+    found = [{'model': model, 'chain': chain,
+              'before': {'resname': before[0], 'number': before[1], 'icode': before[2]},
+              'after': {'resname': after[0], 'number': after[1], 'icode': after[2]},
+              'distance': None if distance is None else round(distance, 2)}
+             for model, chain, before, after, distance in gaps(fhandle, scheme)]
+    return {'count': len(found), 'gaps': found}, 0
 
 
 def main():
-    fhandle, scheme = check_input(sys.argv[1:])
+    as_json, args = _cli.take_flag(sys.argv[1:], '--json')
+    fhandle, scheme = check_input(args)
+    if as_json:
+        _cli.output_json(as_data, fhandle, scheme, fhandle=fhandle)
     _cli.output_text(_cli.lazy(run, fhandle, scheme), fhandle)
 
 

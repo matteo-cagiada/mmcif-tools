@@ -39,7 +39,13 @@ mmcif_delcat '-_pdbx_validate*,_struct_conf,_struct_sheet_range' 4hhb.cif > 4hhb
 - Each tool takes at most one option (starting with `-`) and one file, and reads stdin when no file is given, so
   tools chain with pipes. Negative numbers need a double dash (`mmcif_shiftres --5`).
 - `--help` prints a tool's usage (not `-h`, which is a real option of some tools, e.g. `mmcif_wc -h`).
-- Errors go to stderr as `ERROR!! ...`, with exit status 1.
+- Errors go to stderr as `ERROR!! ...`. The exit status is 0 on success; 1 when the input cannot be processed (a CIF
+  error, or a refusal such as `mmcif_topdb` on a structure the PDB format cannot hold) or a check fails
+  (`mmcif_validate`, `mmcif_chkensemble`); and 2 for a mistake on the command line (an invalid option, a missing
+  file), followed by the usage.
+- **Reports as JSON.** With `--json`, `mmcif_info`, `mmcif_wc`, `mmcif_validate`, `mmcif_gap`, `mmcif_chkensemble`
+  and `mmcif_blocks` print their report as one JSON object, for scripts and programs (the keys are in each tool's
+  `--help`): `mmcif_info --json 4hhb.cif`.
 - Rows a tool does not change are written back byte-for-byte. In changed rows, only the edited values are
   rewritten, and the other columns keep their alignment.
 - To remove ligands and waters, select by entity (`mmcif_delentity -non-polymer,water`) rather than by HETATM
