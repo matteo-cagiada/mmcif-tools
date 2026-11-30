@@ -5,6 +5,18 @@
 All notable changes to mmcif-tools. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 command names and options may still change.
 
+## Unreleased
+
+- **New command: `mmcif-tools`** (also `python -m mmciftools`) lists the 54 tools by group, with one line each.
+  `mmcif-tools --version` prints the version, `mmcif-tools cite` the reference to cite (text and BibTeX),
+  `mmcif-tools reference` every help text, and `mmcif-tools skill` the instructions for AI agents.
+- **A skill for AI agents** (`mmcif-tools skill`, or `skills/mmcif-tools/SKILL.md` in the repository): when to use
+  the tools, recipes, the pitfalls of mmCIF, how to check a result, and how to credit mmcif-tools. `--body` prints it
+  without its front matter, for an `AGENTS.md` file. See
+  [Using mmcif-tools with AI agents](agents.md).
+- **llms.txt and llms-full.txt** on the website: the documentation as plain text for language models, written by
+  `tools/make_docs.py` with the other pages.
+
 ## 0.3.1 (2026-11-29): mmcif_delmeta leaves no links to deleted tables
 
 - **`mmcif_delmeta` no longer leaves columns that point to the tables it deletes.** In ModelCIF models (AlphaFold DB,

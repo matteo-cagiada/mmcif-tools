@@ -1,0 +1,24 @@
+# mmcif-tools
+
+> 54 small command-line tools that select, delete, edit, convert and inspect mmCIF (PDBx/mmCIF) files, chained with Unix pipes, in the style of pdb-tools. Python 3.9 or newer, standard library only: `python -m pip install mmcif-tools`. Version 0.3.1.
+
+Each tool is a command, `mmcif_<name>`, that reads one mmCIF file (or standard input) and writes to standard output. `mmcif-tools` lists the tools, `mmcif_<name> --help` prints the usage of one, and `mmcif-tools skill` prints instructions for AI agents. Every edit keeps the other tables of the file (sequences, entities, links, assemblies) in step with the atoms.
+
+## Docs
+
+- [Full documentation](https://matteo-cagiada.github.io/mmcif-tools/llms-full.txt): the pages below in one plain-text file
+- [Overview](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/index.md): what mmcif-tools is, the tools, and the files it reads
+- [Installation](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/installation.md): pip install, requirements, and checking an installation
+- [Usage examples and tips](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/usage.md): pipelines for common tasks, and files for prediction and MD programs
+- [Things to know about mmCIF](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/mmcif.md): author and label identifiers, metadata that follows the edits, entities
+- [Tool reference](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/tools.md): the --help text of every tool, by group
+- [Coming from pdb-tools](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/pdb-tools.md): how the pdb-tools scripts map to mmcif-tools
+- [Using mmcif-tools with AI agents](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/agents.md): the agent skill, and how to install it
+- [Citation and license](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/about.md): how to cite mmcif-tools
+- [Agent skill](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/skills/mmcif-tools/SKILL.md): a SKILL.md for AI coding agents, also printed by `mmcif-tools skill`
+
+## Optional
+
+- [Changelog](https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/docs/changelog.md): the changes in each version
+- [Source code](https://github.com/matteo-cagiada/mmcif-tools): GitHub repository and issue tracker
+- [Browser version](https://matteo-cagiada.github.io/mmcif-tools/app/): the tools in a web page, for people

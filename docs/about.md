@@ -26,8 +26,8 @@ In BibTeX, for version 0.3.1:
 }
 ```
 
-For another version, use its number and the DOI on its Zenodo page (`python -m pip show mmcif-tools` prints the
-version you have installed).
+For another version, use its number and the DOI on its Zenodo page (`mmcif-tools --version` prints the version you
+have installed, and `mmcif-tools cite` the reference with it).
 
 The changes between versions are in the [changelog](changelog.md).
 [PLAN.md](https://github.com/matteo-cagiada/mmcif-tools/blob/main/PLAN.md) records the design decisions and the test

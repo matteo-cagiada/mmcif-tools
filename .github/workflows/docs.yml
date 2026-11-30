@@ -91,9 +91,9 @@ jobs:
           HETATM 4 O O  . HOH C 2 . ? 9.000 0.000 0.000 1.00 20.00 2 A 1
           EOF
           python runner.py 'selchain:A | delhetatm | tidy | wc' "$RUNNER_TEMP/tiny.cif"
-      - name: Add the main page, the in-browser page (with that release) and the forwarding pages
+      - name: Add the main page, llms.txt, the in-browser page (with that release) and the forwarding pages
         run: |
-          cp web/index.html site/
+          cp web/index.html web/llms.txt web/llms-full.txt site/
           mkdir site/app
           cp web/app/index.html web/app/app.js web/app/worker.js web/app/runner.py site/app/
           sed -i "s/^const MMCIF_TOOLS_VERSION = '';$/const MMCIF_TOOLS_VERSION = '$VERSION';/" site/app/worker.js

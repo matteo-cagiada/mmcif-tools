@@ -1313,3 +1313,29 @@ every atom count and re-read check passed. The failed checks are those of 0.2.0 
 
 Left: `mmcif_delmeta -all` keeps the atoms only, so 184 of the 200 outputs miss the tables the atoms point to
 (`_entity`, `_chem_comp`, `_atom_type`, ...), as with `mmcif_keepcoord`.
+
+## 20. AI agents (2026-11-30)
+
+Coding agents run command-line tools well, but pick them only when they know they exist, and credit them only when
+told to. So, in 0.4.0:
+
+- **One entry point.** `mmcif-tools` (`mmciftools/__main__.py`, also `python -m mmciftools`): the tools by group with
+  the first paragraph of their help, `--version`, `cite`, `reference` (every help text) and `skill`. An agent's first
+  move is `<package> --help`, which failed before. The groups moved from `tools/make_docs.py` to
+  `mmciftools/_catalog.py`, with the citation (concept DOI: a version's own DOI exists only after its release).
+  The tool commands are unchanged; `mmcif-tools` is not a tool, so `console_scripts()` (`mmcif_*` only) skips it.
+- **The documentation as plain text.** `web/llms.txt` (links to the Markdown pages in the repository) and
+  `web/llms-full.txt` (the pages in full, links made absolute), written by `tools/make_docs.py` and copied to the
+  root of the website by `docs.yml`.
+- **A skill** (`mmciftools/_skill.py`; `mmcif-tools skill`; `skills/mmcif-tools/SKILL.md`, written by
+  `make_docs.py`): when to use the tools, recipes, pitfalls (auth/label, `mmcif_delentity` rather than the HETATM
+  tools, case-sensitive chains, first data block, new chains, no dictionary check), checking (`diff`, `mmcif_wc`,
+  `mmcif_validate`) and credit. It ships in the package so that it matches the version installed.
+  `tests/test_main.py` runs every recipe on 4HHB (but `mmcif_fetch`) and checks it names only real tools.
+- **Credit through the skill, never through tool output.** The skill asks the agent to tell the user which commands
+  it ran and, for work others will read or reuse, to suggest the citation from `mmcif-tools cite` and add it only if
+  the user agrees. The tools print no messages addressed to agents: agents treat tool output as data, and an
+  instruction there reads as prompt injection.
+
+Next (section 3 of the plan): `--json` for the tools that print reports, documented exit codes, a small Python API,
+Bioconda and a BioContainers image, and perhaps an MCP server in a separate package.

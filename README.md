@@ -362,7 +362,8 @@ python -m pip install mmcif-tools
 ```
 
 There are no runtime dependencies. For tab completion of the `mmcif_*` commands, open a new terminal after
-installing (or run `rehash` in an open zsh terminal).
+installing (or run `rehash` in an open zsh terminal). `mmcif-tools` then lists the tools, with one line each, and
+`mmcif_<name> --help` prints a tool's usage and examples.
 
 The extra tools below are in the repository, not in the package. To install from the repository instead,
 `python tools/smoke_test.py` then checks the installation: every command runs, and a few pipelines give the
@@ -394,6 +395,39 @@ python tools/smoke_test.py
 - **`tools/smoke_test.py`** checks an installation (see
   [Installation](https://matteo-cagiada.github.io/mmcif-tools/docs/installation/)).
 
+## Using mmcif-tools with AI agents
+
+AI coding agents (Claude Code, Codex, Cursor and others) run mmcif-tools like any other command-line program. Three
+things help them find and use the right tool:
+
+- **`mmcif-tools`** lists the 54 tools with one line each, `mmcif-tools reference` prints every help text, and
+  `mmcif_<name> --help` prints one tool's usage and examples.
+- **[llms.txt](https://matteo-cagiada.github.io/mmcif-tools/llms.txt)** and
+  **[llms-full.txt](https://matteo-cagiada.github.io/mmcif-tools/llms-full.txt)** give the documentation as plain
+  text, for agents that read the web.
+- **An agent skill**, printed by `mmcif-tools skill` (also [in the repository](skills/mmcif-tools/SKILL.md)): when
+  to use the tools, recipes for common tasks, the pitfalls of mmCIF, how to check a result, and how to credit
+  mmcif-tools.
+
+To install the skill for Claude Code, for all your projects:
+
+```bash
+mkdir -p ~/.claude/skills/mmcif-tools
+mmcif-tools skill > ~/.claude/skills/mmcif-tools/SKILL.md
+```
+
+For agents that read an `AGENTS.md` file in the project instead, add the skill's text to it:
+
+```bash
+mmcif-tools skill --body >> AGENTS.md
+```
+
+Run the command again after upgrading mmcif-tools, so that the skill matches the version installed.
+
+The skill asks the agent to tell you which mmcif-tools commands it ran. When the results go into a paper, a report or
+a shared pipeline, it also asks the agent to suggest citing mmcif-tools, with the reference from `mmcif-tools cite`,
+and to add it only if you agree. The tools themselves never print messages addressed to agents.
+
 ## Citation and changes
 
 If you use mmcif-tools in your research, please cite the software with its Zenodo DOI,
@@ -418,8 +452,8 @@ In BibTeX, for version 0.3.1:
 }
 ```
 
-For another version, use its number and the DOI on its Zenodo page (`python -m pip show mmcif-tools` prints the
-version you have installed).
+For another version, use its number and the DOI on its Zenodo page (`mmcif-tools --version` prints the version you
+have installed, and `mmcif-tools cite` the reference with it).
 
 The changes between versions are in the [changelog](https://matteo-cagiada.github.io/mmcif-tools/docs/changelog/).
 [PLAN.md](https://github.com/matteo-cagiada/mmcif-tools/blob/main/PLAN.md) records the design decisions and the test
