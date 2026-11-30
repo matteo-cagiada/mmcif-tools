@@ -1362,3 +1362,12 @@ Bioconda and a BioContainers image, and perhaps an MCP server in a separate pack
   stdin on the command line is never gzip). Output: text, or a file (`output=`). Warnings on stderr become
   `ToolWarning`. The standard streams are process-wide, so a lock serializes the calls; parallel work goes through
   subprocesses. `tests/test_api.py` checks the results against the commands.
+
+Stress test of these features (2026-11-30; `../mmcif-tools-stress/run_stress_features.py`, the code of 235f90c in
+`venv_dev`, reports in `reports_features/`), on the 200 structures of stress test 1: every report tool with and
+without `--json` (2,400 runs: same status, JSON parses, values agree with the text); 19 command lines through
+`mmciftools.call()` and as commands (3,797 comparisons, 19.1 GB: same status, stdout bytes and stderr; 3 assemblies
+over 2 million atoms left out); a 4-tool pipeline through `pipeline()` and through the commands (199 the same bytes,
+9A1M stops at `mmcif_reres` in both). 6,996 command runs: none exited with 2; the 38 with 1 are refusals (`mmcif_topdb`
+26, `mmcif_assembly` 6, `mmcif_tofasta -seqres` 3, `mmcif_reres` and `mmcif_cat` on 9A1M, which has no auth_seq_id).
+No failure; 27 minutes with 4 processes.
