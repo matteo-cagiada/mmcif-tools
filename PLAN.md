@@ -294,7 +294,7 @@ Decided for phase 4 (2026-10-24):
     the command line (§21); its DOI is 10.5281/zenodo.24685544. 0.4.1 (2026-12-02): rows of
     `_atom_site_anisotrop` follow their atoms in any table order and data block, `mmcif_label2auth` checks each data
     block on its own, errors instead of tracebacks in `mmcif_reres`, `mmcif_selres` and `mmcif_topdb`, and the test
-    suite is public (decision 31).
+    suite is public (decision 31); its DOI is 10.5281/zenodo.24749644.
 18. **Python 3.9 stays while it costs nothing** (the code is stdlib only and macOS's own python3 is 3.9); CI
     also covers the newest versions, up to 3.15.
 19. **Four more mmCIF tools:** `mmcif_selentity` / `mmcif_delentity`, `mmcif_assembly`, `mmcif_info`.
