@@ -1,6 +1,6 @@
 # mmcif-tools
 
-> 54 small command-line tools that select, delete, edit, convert and inspect mmCIF (PDBx/mmCIF) files, chained with Unix pipes, in the style of pdb-tools. Python 3.9 or newer, standard library only: `python -m pip install mmcif-tools`. Version 0.4.0.
+> 54 small command-line tools that select, delete, edit, convert and inspect mmCIF (PDBx/mmCIF) files, chained with Unix pipes, in the style of pdb-tools. Python 3.9 or newer, standard library only: `python -m pip install mmcif-tools`. Version 0.4.1.
 
 Each tool is a command, `mmcif_<name>`, that reads one mmCIF file (or standard input) and writes to standard output. `mmcif-tools` lists the tools, `mmcif_<name> --help` prints the usage of one, and `mmcif-tools skill` prints instructions for AI agents. Every edit keeps the other tables of the file (sequences, entities, links, assemblies) in step with the atoms.
 
@@ -29,7 +29,7 @@ package needs only the Python standard library (Python 3.9 or newer).
 mmcif_fetch 1brs | mmcif_selchain -A,D | mmcif_delentity -non-polymer,water | mmcif_reres -1 > clean.cif
 ```
 
-**CURRENT VERSION: Version 0.4.0, pre-release: 54 available tools**
+**CURRENT VERSION: Version 0.4.1, pre-release: 54 available tools**
 
 ## Tools
 
@@ -465,7 +465,7 @@ Chain identifiers can be longer than one character, and there are no limits on a
 
 # mmcif-tools: tool reference
 
-Version 0.4.0, 54 tools. Generated from the tools' `--help` texts by `python tools/make_docs.py`; do not edit by hand.
+Version 0.4.1, 54 tools. Generated from the tools' `--help` texts by `python tools/make_docs.py`; do not edit by hand.
 
 | Group | Tools |
 |---|---|

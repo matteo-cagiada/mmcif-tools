@@ -7,7 +7,7 @@ The tools also run from Python (see mmciftools.api):
     info = mmciftools.report('info', '1abc.cif')
 """
 
-__version__ = '0.4.0'
+__version__ = '0.4.1'
 
 _API = ('Result', 'ToolError', 'ToolWarning', 'call', 'pipeline', 'report', 'run', 'tools')
 
