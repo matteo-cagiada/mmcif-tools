@@ -104,6 +104,28 @@ python -m pip install .
 python tools/smoke_test.py
 ```
 
+## Running the tests
+
+The unit tests are in `tests/` and, like the tools, need only the standard library. They check the exact output
+of each tool on small files written for specific cases (`tests/data/`), the error messages and the exit status, and
+they test the code of the clone they are in, installed or not. From the root of the repository:
+
+```bash
+python -m unittest discover -s tests
+```
+
+Two sets of tests are skipped unless you add what they need. The tests on 12 real entries (about 10 MB, from the
+RCSB and the AlphaFold DB; see `tests/real_set.txt`) need the entries, which `tests/fetch_real.py` downloads into
+`tests/real/`. The comparison with pdb-tools needs pdb-tools (`python -m pip install pdb-tools`): it converts each
+structure (the small files, and the real entries once downloaded) to the PDB format, runs each ported tool on both
+formats with the same command line, and compares the atoms.
+
+```bash
+python tests/fetch_real.py
+python -m pip install pdb-tools
+python -m unittest discover -s tests
+```
+
 ## Extra tools
 
 `tools/` holds scripts that are not part of mmcif-tools and are not installed with it.
@@ -411,7 +433,8 @@ seq_id	mon_id	pdb_seq_num	auth_seq_num
   missing ones from the atoms.
 
 `mmcif_assembly`, `mmcif_merge` and `mmcif_mkensemble` make new chains; the metadata keeps describing the chains of
-the first file. In a file with several data blocks, only the first block's tables follow. Prediction and simulation programs read few of these tables:
+the first file. In a file with several data blocks, only the first block's tables follow (the rows of
+`_atom_site_anisotrop` follow their atoms in every block). Prediction and simulation programs read few of these tables:
 [`mmcif_delmeta`](https://matteo-cagiada.github.io/mmcif-tools/docs/tools/#mmcif_delmeta) deletes the others.
 
 ## Entities
@@ -1433,8 +1456,9 @@ This is the mmCIF counterpart of pdb_chainxseg / pdb_segxchain and, with
 without atoms get the ids of their label ones there too. A file without
 auth_asym_id or auth_seq_id columns (e.g. an integrative model) gets them;
 residues without a label_seq_id are then numbered '?'. Nothing is
-written if two residues would end up with the same chain and number, e.g.
-with -res when a ligand of the chain already has one of the new numbers.
+written if two residues of a model would end up with the same chain and
+number, e.g. with -res when a ligand of the chain already has one of the
+new numbers.
 
 Usage:
     mmcif_label2auth [-chain | -res] <cif file>

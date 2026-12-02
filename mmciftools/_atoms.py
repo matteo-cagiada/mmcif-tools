@@ -272,6 +272,80 @@ def as_source(fhandle):
 
 
 # ---------------------------------------------------------------------------
+# Anisotropic rows, which follow their atom (by id, in the same data block)
+# ---------------------------------------------------------------------------
+
+class Later:
+    """Stands for events whose fate depends on the atoms of their data block.
+
+    A tool yields Later(decide, *args) instead of an _atom_site_anisotrop
+    row (or loop); atoms_first() calls decide(*args) once the tool has read
+    the atoms of the block, and writes the events it returns.
+    """
+
+    __slots__ = ('decide', 'args')
+
+    def __init__(self, decide, *args):
+        self.decide = decide
+        self.args = args
+
+    def events(self):
+        return self.decide(*self.args)
+
+
+def atoms_first(events):
+    """Yield the events, each Later replaced by the events it decides on.
+
+    A Later that comes after the _atom_site loop of its data block is decided
+    at once. mmCIF does not fix the order of the tables, so _atom_site_anisotrop
+    may also come before _atom_site: then the events from the first Later on
+    are held back until that loop has ended (or the block or the file ends),
+    so that the tool has read the atoms when it decides. The order of the
+    events is kept.
+    """
+    held = None
+    atoms_read = False  # the _atom_site loop of this data block has ended
+    for ev in events:
+        etype = type(ev)
+        if held is not None:
+            if etype is not _cif.DataBlock:
+                held.append(ev)
+                if etype is _cif.LoopEnd and ev.loop.category.lower() == ATOM_SITE:
+                    atoms_read = True
+                    yield from _decided(held)
+                    held = None
+                continue
+            yield from _decided(held)  # a block whose atoms never came
+            held = None
+        if etype is Later:
+            if atoms_read:
+                yield from ev.events()
+            else:
+                held = [ev]
+            continue
+        if etype is _cif.DataBlock:
+            atoms_read = False
+        elif etype is _cif.LoopEnd and ev.loop.category.lower() == ATOM_SITE:
+            atoms_read = True
+        yield ev
+    if held is not None:
+        yield from _decided(held)
+
+
+def _decided(held):
+    for ev in held:
+        if type(ev) is Later:
+            yield from ev.events()
+        else:
+            yield ev
+
+
+def _unless_removed(row, position, removed):
+    """The anisotropic row, unless its atom was removed."""
+    return () if row.values[position] in removed else (row,)
+
+
+# ---------------------------------------------------------------------------
 # Selecting atoms
 # ---------------------------------------------------------------------------
 
@@ -306,14 +380,19 @@ def filter_atoms(fhandle, make_keep, scheme=None):
     for the first look at the file) with its Fields, and returns a function
     that takes a row's values and says whether to keep the atom; it is
     called on every row in file order, so it may keep state. Rows of
-    _atom_site_anisotrop of removed atoms are removed, and the other tables
-    follow (_refs.Removal): rows naming removed atoms, residues, chains or
-    molecules are removed, and ranges and lists of chains shrink.
+    _atom_site_anisotrop of removed atoms are removed (in each data block,
+    before or after _atom_site), and the other tables follow (_refs.Removal):
+    rows naming removed atoms, residues, chains or molecules are removed,
+    and ranges and lists of chains shrink.
     """
+    yield from atoms_first(_filtered(fhandle, make_keep, scheme))
+
+
+def _filtered(fhandle, make_keep, scheme):
     source = as_source(fhandle)
     removal = _refs.Removal(source, lambda loop: make_keep(Fields(loop, scheme))).view(True)
 
-    removed = set()  # ids of removed atoms, for _atom_site_anisotrop
+    removed = set()  # ids of the atoms removed from this data block
     kind = None
     categories = (ATOM_SITE, ANISOTROP) + (removal.categories if removal.active else ())
     for ev in _cif.parse(source.lines(), categories):
@@ -326,13 +405,16 @@ def filter_atoms(fhandle, make_keep, scheme=None):
                     removed.add(ev.values[id_pos])
                 continue
             if kind == ANISOTROP:
-                if aniso_id is not None and ev.values[aniso_id] in removed:
+                if aniso_id is not None:
+                    yield Later(_unless_removed, ev, aniso_id, removed)
                     continue
             elif not removal.row(ev):
                 continue
             yield ev
             continue
-        if etype is _cif.Loop:
+        if etype is _cif.DataBlock:
+            removed = set()
+        elif etype is _cif.Loop:
             kind = ev.category.lower()
             if kind == ATOM_SITE:
                 fields = Fields(ev, scheme)
@@ -351,19 +433,25 @@ def reference_problems(fhandle):
     Returns a list of messages (empty when the file is consistent):
     anisotropic rows whose atom id is missing or whose chain / residue
     number differ from the atom's, and links whose partner atom is missing.
+    Each row is compared with the atoms of its own data block, whatever the
+    order of the tables.
     """
     source = as_source(fhandle)
-    conn_loop, conns = None, []
+    links = {}  # data block (number of data_ lines before it) -> [_struct_conn loop, its rows]
+    block = 0
     for ev in _cif.parse(source.lines(), STRUCT_CONN):
-        if type(ev) is _cif.Row:
-            conns.append(ev)
-        elif type(ev) is _cif.Loop:
-            conn_loop = ev
+        etype = type(ev)
+        if etype is _cif.Row:
+            links[block][1].append(ev)
+        elif etype is _cif.Loop:
+            links[block] = [ev, []]
+        elif etype is _cif.DataBlock:
+            block += 1
 
     problems = []
     names = ['auth_asym_id', 'auth_seq_id', 'label_asym_id']
-    refs = ['pdbx_auth_asym_id', 'pdbx_auth_seq_id', 'pdbx_label_asym_id']
-    by_id, present, columns = {}, set(), None
+    block = 0
+    by_id, present, columns, aniso = {}, set(), None, []
     kind = None
     for ev in _cif.parse(source.lines(), (ATOM_SITE, ANISOTROP)):
         etype = type(ev)
@@ -373,26 +461,42 @@ def reference_problems(fhandle):
             if atom_key is not None:
                 present.add(atom_key(ev.values))
         elif etype is _cif.Row and kind == ANISOTROP:
-            atom_id = ev.get('id')
-            atom = by_id.get(atom_id)
-            if atom is None:
-                problems.append('_atom_site_anisotrop {}: no atom with this id'.format(atom_id))
-                continue
-            for ref, name, value in zip(refs, names, atom):
-                if value is not None and ref in ev and ev[ref] != value:
-                    problems.append('_atom_site_anisotrop {}: {} is {} but the atom has {}'.format(
-                        atom_id, ref, ev[ref], value))
+            aniso.append(ev)  # checked at the end of the block, when all its atoms are known
         elif etype is _cif.Loop:
             kind = ev.category.lower()
             if kind == ATOM_SITE:
+                conn_loop = links.get(block, (None,))[0]
                 id_pos = ev.index('id') if 'id' in ev else None
                 where = getter(*[ev.index(n) if n in ev else None for n in names])
                 columns = _link_columns(ev, conn_loop) if conn_loop is not None else []
                 atom_key = getter(*[ev.index(a) for a, _ in columns]) if columns else None
         elif etype is _cif.LoopEnd:
             kind = None
+        elif etype is _cif.DataBlock:
+            problems += _block_problems(by_id, aniso, links.get(block), columns, present)
+            block += 1
+            by_id, present, columns, aniso = {}, set(), None, []
+    problems += _block_problems(by_id, aniso, links.get(block), columns, present)
+    return problems
 
-    if conns and columns:
+
+def _block_problems(by_id, aniso, links, columns, present):
+    """The problems of one data block (see reference_problems)."""
+    problems = []
+    names = ['auth_asym_id', 'auth_seq_id', 'label_asym_id']
+    refs = ['pdbx_auth_asym_id', 'pdbx_auth_seq_id', 'pdbx_label_asym_id']
+    for ev in aniso:
+        atom_id = ev.get('id')
+        atom = by_id.get(atom_id)
+        if atom is None:
+            problems.append('_atom_site_anisotrop {}: no atom with this id'.format(atom_id))
+            continue
+        for ref, name, value in zip(refs, names, atom):
+            if value is not None and ref in ev and ev[ref] != value:
+                problems.append('_atom_site_anisotrop {}: {} is {} but the atom has {}'.format(
+                    atom_id, ref, ev[ref], value))
+    if links is not None and links[1] and columns:
+        conn_loop, conns = links
         first, second = _partner_getters(conn_loop, columns)
         for conn in conns:
             for n, partner in ((1, first), (2, second)):
@@ -486,12 +590,63 @@ def rename(fhandle, scheme=None, chain=None, atom_resnum=None, ref_resnum=None, 
         old names; None for a column the category lacks)
     start(fields), if given, is called at each _atom_site loop (e.g. to
         check that the needed columns exist).
-    aniso_by_id: update _atom_site_anisotrop rows from their atom (by id)
-        rather than with ref_resnum (for files whose models differ).
+    aniso_by_id: update _atom_site_anisotrop rows from their atom (by id, in
+        the same data block) rather than with ref_resnum (for files whose
+        models differ).
     """
+    events = _renamed(fhandle, scheme, chain, atom_resnum, ref_resnum, start, aniso_by_id)
+    yield from (atoms_first(events) if aniso_by_id else events)
+
+
+def _renamed(fhandle, scheme, chain, atom_resnum, ref_resnum, start, aniso_by_id):
     scheme = _cif.get_scheme(scheme)
+
+    def follow(ev, refs, lists):
+        """Rename the chains and residues a row of another table names."""
+        columns = ev.loop.columns
+        values = ev.values  # the values as read: groups may share a column (_struct_ref_seq)
+        for c_pos, r_pos, i_pos, n_pos in refs:
+            old_chain = values[c_pos[0]] if c_pos else None
+            if ref_resnum is not None and r_pos:
+                icode = values[i_pos] if i_pos is not None else None
+                resname = values[n_pos] if n_pos is not None else None
+                for pos in r_pos:  # each column of the number (pdb_seq_num and auth_seq_num)
+                    old = values[pos]
+                    if old in NULLS:
+                        continue
+                    num = ref_resnum(old_chain, old, icode, resname)
+                    if num is not None and num != old:
+                        ev[columns[pos]] = num
+            if chain is not None:
+                for pos in c_pos:
+                    old = values[pos]
+                    if old in NULLS:
+                        continue
+                    new = chain(old)
+                    if new is not None and new != old:
+                        ev[columns[pos]] = new
+        if chain is not None:
+            for pos in lists:
+                old = ev.values[pos]
+                new = _refs.rename_list(old, chain)
+                if new != old:
+                    ev[columns[pos]] = new
+        return (ev,)
+
+    def like_atom(ev, refs, lists, aniso_id, by_id):
+        """An anisotropic row takes the names of its atom (or, without one, follows)."""
+        names = by_id.get(ev.values[aniso_id])
+        if names is None:
+            return follow(ev, refs, lists)
+        c_pos, r_pos = (refs[0][0], refs[0][1]) if refs else ((), ())
+        for positions, new in zip((c_pos, r_pos), names):
+            for pos in positions:
+                if new is not None and ev.values[pos] != new:
+                    ev[ev.loop.columns[pos]] = new
+        return (ev,)
+
     kind = None
-    by_id = {} if aniso_by_id else None  # atom id -> (chain, residue number) after the edit
+    by_id = {} if aniso_by_id else None  # atom id -> (chain, residue number) after the edit, in this data block
     for ev in _cif.parse(fhandle, (ATOM_SITE,) + _refs.CATEGORIES):
         etype = type(ev)
         if etype is _cif.Row:
@@ -509,45 +664,17 @@ def rename(fhandle, scheme=None, chain=None, atom_resnum=None, ref_resnum=None, 
                     values = ev.values
                     by_id[values[id_pos]] = (values[f_chain] if chain is not None else None,
                                              values[f_resnum] if new_resnum is not None else None)
-            elif kind == ANISOTROP and by_id and aniso_id is not None and ev.values[aniso_id] in by_id:
-                new_chain, new_num = by_id[ev.values[aniso_id]]
-                c_pos, r_pos = (refs[0][0], refs[0][1]) if refs else ((), ())
-                for positions, new in ((c_pos, new_chain), (r_pos, new_num)):
-                    for pos in positions:
-                        if new is not None and ev.values[pos] != new:
-                            ev[ev.loop.columns[pos]] = new
+            elif kind == ANISOTROP and by_id is not None and aniso_id is not None:
+                yield Later(like_atom, ev, refs, lists, aniso_id, by_id)
+                continue
             elif kind is not None:
-                columns = ev.loop.columns
-                values = ev.values  # the values as read: groups may share a column (_struct_ref_seq)
-                for c_pos, r_pos, i_pos, n_pos in refs:
-                    old_chain = values[c_pos[0]] if c_pos else None
-                    if ref_resnum is not None and r_pos:
-                        icode = values[i_pos] if i_pos is not None else None
-                        resname = values[n_pos] if n_pos is not None else None
-                        for pos in r_pos:  # each column of the number (pdb_seq_num and auth_seq_num)
-                            old = values[pos]
-                            if old in NULLS:
-                                continue
-                            num = ref_resnum(old_chain, old, icode, resname)
-                            if num is not None and num != old:
-                                ev[columns[pos]] = num
-                    if chain is not None:
-                        for pos in c_pos:
-                            old = values[pos]
-                            if old in NULLS:
-                                continue
-                            new = chain(old)
-                            if new is not None and new != old:
-                                ev[columns[pos]] = new
-                if chain is not None:
-                    for pos in lists:
-                        old = ev.values[pos]
-                        new = _refs.rename_list(old, chain)
-                        if new != old:
-                            ev[columns[pos]] = new
+                follow(ev, refs, lists)
             yield ev
             continue
-        if etype is _cif.Loop:
+        if etype is _cif.DataBlock:
+            if by_id is not None:
+                by_id = {}
+        elif etype is _cif.Loop:
             kind = ev.category.lower()
             if kind == ATOM_SITE:
                 fields = Fields(ev, scheme)

@@ -5,7 +5,8 @@ build/
 dist/
 .venv/
 .claude/settings.local.json
-tests/
+# The real entries of the tests, downloaded by tests/fetch_real.py
+tests/real/
 .DS_Store
 *.swp
 site/

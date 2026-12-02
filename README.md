@@ -371,7 +371,8 @@ seq_id	mon_id	pdb_seq_num	auth_seq_num
   missing ones from the atoms.
 
 `mmcif_assembly`, `mmcif_merge` and `mmcif_mkensemble` make new chains; the metadata keeps describing the chains of
-the first file. In a file with several data blocks, only the first block's tables follow. Prediction and simulation programs read few of these tables:
+the first file. In a file with several data blocks, only the first block's tables follow (the rows of
+`_atom_site_anisotrop` follow their atoms in every block). Prediction and simulation programs read few of these tables:
 [`mmcif_delmeta`](https://matteo-cagiada.github.io/mmcif-tools/docs/tools/#mmcif_delmeta) deletes the others.
 
 ### Entities
@@ -418,6 +419,28 @@ git clone https://github.com/matteo-cagiada/mmcif-tools.git
 cd mmcif-tools
 python -m pip install .
 python tools/smoke_test.py
+```
+
+### Running the tests
+
+The unit tests are in `tests/` and, like the tools, need only the standard library. They check the exact output
+of each tool on small files written for specific cases (`tests/data/`), the error messages and the exit status, and
+they test the code of the clone they are in, installed or not. From the root of the repository:
+
+```bash
+python -m unittest discover -s tests
+```
+
+Two sets of tests are skipped unless you add what they need. The tests on 12 real entries (about 10 MB, from the
+RCSB and the AlphaFold DB; see `tests/real_set.txt`) need the entries, which `tests/fetch_real.py` downloads into
+`tests/real/`. The comparison with pdb-tools needs pdb-tools (`python -m pip install pdb-tools`): it converts each
+structure (the small files, and the real entries once downloaded) to the PDB format, runs each ported tool on both
+formats with the same command line, and compares the atoms.
+
+```bash
+python tests/fetch_real.py
+python -m pip install pdb-tools
+python -m unittest discover -s tests
 ```
 
 ## Extra tools

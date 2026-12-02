@@ -5,6 +5,25 @@
 All notable changes to mmcif-tools. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 command names and options may still change.
 
+## Unreleased
+
+- **Rows of `_atom_site_anisotrop` follow their atoms in any order of the tables and in every data block.** The
+  tools matched these rows to their atoms (by id) only when the table came after `_atom_site`, and over the whole
+  file rather than within each data block. mmCIF fixes neither: when `_atom_site_anisotrop` came first, the
+  selection tools kept the rows of removed atoms, `mmcif_reatom`, `mmcif_reres`, `mmcif_fixinsert`,
+  `mmcif_selaltloc` and `mmcif_splitchain` left rows out of step with their atoms, `mmcif_sort` did not reorder
+  them, and `mmcif_validate` reported every row as having no atom. In a file with several data blocks, a row
+  could be removed or renamed because an atom with the same id was removed or renamed in another block
+  (`mmcif_uniqname` gave rows the names of atoms of the first block). Files from the PDB, PDBe and AlphaFold DB
+  have one data block, with `_atom_site_anisotrop` after `_atom_site`: the output on them is unchanged, byte for
+  byte.
+- `mmcif_label2auth` accepts files with several data blocks. It looked for residues that would get the same new
+  identifiers over the whole file, so it refused a file whose blocks hold differently numbered copies of a
+  structure; it now looks within each block (and model).
+- Missing columns found before any output is written are reported as errors (exit status 1) instead of a Python
+  traceback: by `mmcif_reres`, and `mmcif_selres` with a step, when `_atom_site` has no residue number or chain
+  column, and by `mmcif_topdb` when it has no coordinates.
+
 ## 0.4.0 (2026-11-30): a Python API, JSON reports and a skill for AI agents
 
 - **New command: `mmcif-tools`** (also `python -m mmciftools`) lists the 54 tools by group, with one line each.

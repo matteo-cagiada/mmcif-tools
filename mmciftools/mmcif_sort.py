@@ -89,8 +89,18 @@ def _key_function(fields, keys, chain_order):
 
 def run(fhandle, keys='CR', scheme=None):
     """Yield the events of the file with the atoms sorted."""
+    yield from _atoms.atoms_first(_sorted(fhandle, keys, scheme))
+
+
+def _in_atom_order(loop, buffered, rank):
+    """The anisotropic rows, in the new order of their atoms (rows without one last)."""
+    buffered.sort(key=lambda item: rank.get(item[1], len(rank)))
+    return [_cif.Row(loop, (), _lead(lead), text) for _, _, lead, text in buffered]
+
+
+def _sorted(fhandle, keys, scheme):
     kind = None
-    rank = {}  # atom id -> new position, for _atom_site_anisotrop
+    rank = {}  # atom id -> new position in this data block, for _atom_site_anisotrop
     buffered = []
     for ev in _cif.parse(fhandle, (_atoms.ATOM_SITE, _atoms.ANISOTROP)):
         etype = type(ev)
@@ -103,9 +113,11 @@ def run(fhandle, keys='CR', scheme=None):
                 buffered.append(((model_order[model], hetatm, order), atom_id, ev.lead, ev.text))
             else:
                 atom_id = ev.values[aniso_id] if aniso_id is not None else None
-                buffered.append((rank.get(atom_id, len(rank)), atom_id, ev.lead, ev.text))
+                buffered.append((None, atom_id, ev.lead, ev.text))
             continue
-        if etype is _cif.Loop:
+        if etype is _cif.DataBlock:
+            rank = {}
+        elif etype is _cif.Loop:
             kind = ev.category.lower()
             loop, buffered = ev, []
             if kind == _atoms.ATOM_SITE:
@@ -115,11 +127,13 @@ def run(fhandle, keys='CR', scheme=None):
             else:
                 aniso_id = ev.index('id') if 'id' in ev else None
         elif etype is _cif.LoopEnd and kind is not None:
-            buffered.sort(key=lambda item: item[0])
             if kind == _atoms.ATOM_SITE:
-                rank = {atom_id: i for i, (_, atom_id, _, _) in enumerate(buffered)}
-            for _, _, lead, text in buffered:
-                yield _cif.Row(loop, (), _lead(lead), text)
+                buffered.sort(key=lambda item: item[0])
+                rank.update((atom_id, i) for i, (_, atom_id, _, _) in enumerate(buffered))
+                for _, _, lead, text in buffered:
+                    yield _cif.Row(loop, (), _lead(lead), text)
+            else:  # in the order of the atoms of the block, once they are sorted
+                yield _atoms.Later(_in_atom_order, loop, buffered, rank)
             buffered, kind = [], None
         yield ev
 

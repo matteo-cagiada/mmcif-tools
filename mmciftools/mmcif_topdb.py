@@ -137,6 +137,9 @@ def run(fhandle, scheme=None):
                 break  # only the first _atom_site of the file
             f = _atoms.Fields(ev, scheme)
             f.need('chain', 'resnum', 'resname', 'atom')
+            for column in ('Cartn_x', 'Cartn_y', 'Cartn_z'):
+                if column not in ev:
+                    raise _cif.CIFError('{} has no {} column (needed here)'.format(ev.category, column), ev.lineno)
             xyz = [ev.index(c) for c in ('Cartn_x', 'Cartn_y', 'Cartn_z')]
             charge_pos = ev.index('pdbx_formal_charge') if 'pdbx_formal_charge' in ev else None
             seq_pos = ev.index('label_seq_id') if 'label_seq_id' in ev else None
