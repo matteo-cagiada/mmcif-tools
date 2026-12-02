@@ -991,8 +991,9 @@ This is the mmCIF counterpart of pdb_chainxseg / pdb_segxchain and, with
 without atoms get the ids of their label ones there too. A file without
 auth_asym_id or auth_seq_id columns (e.g. an integrative model) gets them;
 residues without a label_seq_id are then numbered '?'. Nothing is
-written if two residues would end up with the same chain and number, e.g.
-with -res when a ligand of the chain already has one of the new numbers.
+written if two residues of a model would end up with the same chain and
+number, e.g. with -res when a ligand of the chain already has one of the
+new numbers.
 
 Usage:
     mmcif_label2auth [-chain | -res] <cif file>

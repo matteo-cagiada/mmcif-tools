@@ -15,6 +15,12 @@ command names and options may still change.
   (`mmcif_uniqname` gave rows the names of atoms of the first block). Files from the PDB, PDBe and AlphaFold DB
   have one data block, with `_atom_site_anisotrop` after `_atom_site`: the output on them is unchanged, byte for
   byte.
+- `mmcif_label2auth` accepts files with several data blocks. It looked for residues that would get the same new
+  identifiers over the whole file, so it refused a file whose blocks hold differently numbered copies of a
+  structure; it now looks within each block (and model).
+- Missing columns found before any output is written are reported as errors (exit status 1) instead of a Python
+  traceback: by `mmcif_reres`, and `mmcif_selres` with a step, when `_atom_site` has no residue number or chain
+  column, and by `mmcif_topdb` when it has no coordinates.
 
 ## 0.4.0 (2026-11-30): a Python API, JSON reports and a skill for AI agents
 

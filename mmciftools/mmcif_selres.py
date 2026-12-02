@@ -98,7 +98,7 @@ def run(fhandle, singles, ranges, scheme=None):
             return False
         return keep
 
-    return _atoms.filter_atoms(source, make_keep, scheme)
+    yield from _atoms.filter_atoms(source, make_keep, scheme)
 
 
 def main():
