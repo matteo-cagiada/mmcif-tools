@@ -5,7 +5,7 @@
 All notable changes to mmcif-tools. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 command names and options may still change.
 
-## Unreleased
+## 0.4.1 (2026-12-02): anisotropic rows in any table order and data block, and a public test suite
 
 - **Rows of `_atom_site_anisotrop` follow their atoms in any order of the tables and in every data block.** The
   tools matched these rows to their atoms (by id) only when the table came after `_atom_site`, and over the whole
@@ -23,6 +23,10 @@ command names and options may still change.
 - Missing columns found before any output is written are reported as errors (exit status 1) instead of a Python
   traceback: by `mmcif_reres`, and `mmcif_selres` with a step, when `_atom_site` has no residue number or chain
   column, and by `mmcif_topdb` when it has no coordinates.
+- **The test suite is in the repository** (`tests/`, 330 tests, standard library only): `python -m unittest
+  discover -s tests` runs it from a clone, and `tests/fetch_real.py` downloads the 12 real entries that some tests
+  need. See [Running the tests](installation.md#running-the-tests).
+  CI runs the tests on the small files on Linux and macOS, and the whole suite on Linux.
 
 ## 0.4.0 (2026-11-30): a Python API, JSON reports and a skill for AI agents
 
