@@ -296,7 +296,8 @@ Decided for phase 4 (2026-10-24):
     also covers the newest versions, up to 3.15.
 19. **Four more mmCIF tools:** `mmcif_selentity` / `mmcif_delentity`, `mmcif_assembly`, `mmcif_info`.
 20. **pdb-tools stays a test-only cross-check** (the `[test]` extra); it is not shipped.
-21. **The test suite is not public** (2026-10-27, before the repository goes public for the pre-release).
+21. **The test suite is not public** (2026-10-27, before the repository goes public for the pre-release;
+    until 2026-12-02, see decision 31).
     `tests/` stays in the developers' working copy (git-ignored) and in the history up to commit 36e75f3;
     the `[test]` extra is gone. CI runs `tools/smoke_test.py` (every command, a few pipelines) and the
     tool-reference check on Python 3.9-3.15, Linux, macOS and Windows.
@@ -328,6 +329,13 @@ Decided for phase 4 (2026-10-24):
       `mmcif_uniqname`; hydrogens are left out, as NMR entries name terminal ones outside the CCD). PDBFixer and
       BioEmu2 read `_pdbx_struct_mod_residue`: rows are found by label ids and get the current author ids, or
       are matched on the shared ids, and removed when their residue is gone.
+31. **The test suite is public** (2026-12-02; replaces decision 21), so that readers and reviewers of the article
+    can run the checks behind its claims. The real entries stay out of the repository (`tests/real/` is
+    git-ignored; `tests/fetch_real.py` downloads them). The test files of phases 2-4 are named by topic:
+    `test_tools_edits.py` (phase 2), `test_tools_categories.py` (phase 3) and `test_tools_metadata.py` (phase 4);
+    the sections below keep the old names. CI runs the unit tests on the small files with every Python version on
+    Linux and macOS (not yet on Windows), and the whole suite, with the real entries and pdb-tools 2.7.1, in one
+    Linux job.
 
 ## 8. Phase 0 status (2026-10-23): done
 

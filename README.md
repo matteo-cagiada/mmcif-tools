@@ -421,6 +421,28 @@ python -m pip install .
 python tools/smoke_test.py
 ```
 
+### Running the tests
+
+The unit tests are in `tests/` and, like the tools, need only the standard library. They check the exact output
+of each tool on small files written for specific cases (`tests/data/`), the error messages and the exit status, and
+they test the code of the clone they are in, installed or not. From the root of the repository:
+
+```bash
+python -m unittest discover -s tests
+```
+
+Two sets of tests are skipped unless you add what they need. The tests on 12 real entries (about 10 MB, from the
+RCSB and the AlphaFold DB; see `tests/real_set.txt`) need the entries, which `tests/fetch_real.py` downloads into
+`tests/real/`. The comparison with pdb-tools needs pdb-tools (`python -m pip install pdb-tools`): it converts each
+structure (the small files, and the real entries once downloaded) to the PDB format, runs each ported tool on both
+formats with the same command line, and compares the atoms.
+
+```bash
+python tests/fetch_real.py
+python -m pip install pdb-tools
+python -m unittest discover -s tests
+```
+
 ## Extra tools
 
 `tools/` holds scripts that are not part of mmcif-tools and are not installed with it.
