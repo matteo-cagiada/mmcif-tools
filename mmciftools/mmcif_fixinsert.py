@@ -167,9 +167,43 @@ def run(fhandle, residues=frozenset(), scheme=None):
             fix = _fixer(fields, residues)
             where = _atoms.getter(fields.chain, fields.resnum, fields.icode, fields.resname)
 
-    # Anisotropic rows follow their atom (by id): models may hold different residues.
+    # Anisotropic rows follow their atom (by id, in the same data block): models may
+    # hold different residues.
     has_aniso = any(type(ev) is _cif.Loop for ev in _cif.parse(source.lines(), _atoms.ANISOTROP))
-    by_id = {}
+    events = _fixed(source, changes, has_aniso, residues)
+    yield from (_atoms.atoms_first(events) if has_aniso else events)
+
+
+def _follow(row, refs, changes):
+    """Fix the residues a row of another table names (those of the first model)."""
+    for ref in refs:
+        c_pos, r_pos, i_pos, n_pos = ref
+        if not r_pos:
+            continue
+        values = row.values
+        key = _key(values[c_pos[0]] if c_pos else None, values[r_pos[0]],
+                   values[i_pos] if i_pos is not None else None,
+                   values[n_pos] if n_pos is not None else None)
+        new = changes.get(key)
+        if new is None and n_pos is not None:  # partner without a residue name match
+            new = changes.get(key[:3] + (None,))
+        if new is not None:
+            _set(row, ref, new)
+    return (row,)
+
+
+def _like_atom(row, refs, changes, aniso_id, by_id):
+    """An anisotropic row takes the residue of its atom (or, without one, follows)."""
+    new = by_id.get(row.values[aniso_id])
+    if new is None:
+        return _follow(row, refs, changes)
+    if refs:
+        _set(row, refs[0], new)
+    return (row,)
+
+
+def _fixed(source, changes, has_aniso, residues):
+    by_id = {}  # atom id -> its new (number, code), in this data block
     kind = None
     for ev in _cif.parse(source.lines(), (_atoms.ATOM_SITE,) + _refs.CATEGORIES):
         etype = type(ev)
@@ -183,23 +217,13 @@ def run(fhandle, residues=frozenset(), scheme=None):
                         ev[icode_col] = new[1]
                     if has_aniso and id_pos is not None:
                         by_id[ev.values[id_pos]] = new
-            elif kind == _atoms.ANISOTROP and by_id and aniso_id is not None and ev.values[aniso_id] in by_id:
-                if refs:
-                    _set(ev, refs[0], by_id[ev.values[aniso_id]])
+            elif kind == _atoms.ANISOTROP and has_aniso and aniso_id is not None:
+                yield _atoms.Later(_like_atom, ev, refs, changes, aniso_id, by_id)
+                continue
             elif kind is not None:
-                for ref in refs:
-                    c_pos, r_pos, i_pos, n_pos = ref
-                    if not r_pos:
-                        continue
-                    values = ev.values
-                    key = _key(values[c_pos[0]] if c_pos else None, values[r_pos[0]],
-                               values[i_pos] if i_pos is not None else None,
-                               values[n_pos] if n_pos is not None else None)
-                    new = changes.get(key)
-                    if new is None and n_pos is not None:  # partner without a residue name match
-                        new = changes.get(key[:3] + (None,))
-                    if new is not None:
-                        _set(ev, ref, new)
+                _follow(ev, refs, changes)
+        elif etype is _cif.DataBlock:
+            by_id = {}
         elif etype is _cif.Loop:
             kind = ev.category.lower()
             if kind == _atoms.ATOM_SITE:

@@ -83,6 +83,47 @@ def survey(source, scheme=None):
     return list(chains), removal, has_aniso
 
 
+class _Owned:
+    """An anisotropic row and the chain of its atom (None: no atom with its id)."""
+
+    __slots__ = ('row', 'owner')
+
+    def __init__(self, row, owner):
+        self.row = row
+        self.owner = owner
+
+
+def _owner_of(row, aniso_id, id_chain):
+    return (_Owned(row, id_chain.get(row.values[aniso_id])),)
+
+
+def _with_owners(events, scheme):
+    """The events, each anisotropic row with the chain of its atom (in the same
+    data block, before or after _atom_site; to be read through atoms_first)."""
+    kind, id_chain = None, {}
+    for ev in events:
+        etype = type(ev)
+        if etype is _cif.Row:
+            if kind == _atoms.ATOM_SITE:
+                if id_pos is not None:
+                    id_chain[ev.values[id_pos]] = ev.values[chain_pos]
+            elif kind == _atoms.ANISOTROP and aniso_id is not None:
+                yield _atoms.Later(_owner_of, ev, aniso_id, id_chain)
+                continue
+        elif etype is _cif.DataBlock:
+            id_chain = {}
+        elif etype is _cif.Loop:
+            kind = ev.category.lower()
+            if kind == _atoms.ATOM_SITE:
+                fields = _atoms.Fields(ev, scheme)
+                chain_pos, id_pos = fields.chain, fields.id
+            elif kind == _atoms.ANISOTROP:
+                aniso_id = ev.index('id') if 'id' in ev else None
+        elif etype is _cif.LoopEnd:
+            kind = None
+        yield ev
+
+
 def _write_batch(source, batch, scheme, removal, has_aniso):
     """Write the files of `batch` ({chain: path}) in one reading of the input."""
     handles = {c: open(p, 'w', encoding=_cif.ENCODING, errors=_cif.ERRORS, newline='')
@@ -92,26 +133,28 @@ def _write_batch(source, batch, scheme, removal, has_aniso):
     views = dict(zip(batch, removal.views(list(batch))))
     following = set(_refs.FOLLOWING)
     try:
-        kind, id_chain = None, {}
+        kind = None
         events = _cif.parse(source.lines(), (_atoms.ATOM_SITE, _atoms.ANISOTROP) + _refs.FOLLOWING)
+        if has_aniso:
+            events = _atoms.atoms_first(_with_owners(events, scheme))
         for ev in events:
             etype = type(ev)
+            if etype is _Owned:
+                if ev.owner is not None:  # the row of one atom goes with its chain
+                    if ev.owner in writers:
+                        writers[ev.owner].write(ev.row)
+                    continue
+                for writer in everyone:  # no atom with its id in its data block
+                    writer.write(ev.row)
+                continue
             if etype is _cif.Row:
                 if kind == _atoms.ATOM_SITE:
                     values = ev.values
-                    if has_aniso and id_pos is not None:
-                        id_chain[values[id_pos]] = values[chain_pos]
                     writer = writers.get(values[chain_pos])
                     if writer is not None:
                         writer.write(ev)
                     continue
-                if kind == _atoms.ANISOTROP and aniso_id is not None:
-                    owner = id_chain.get(ev.values[aniso_id])
-                    if owner is not None:  # the row of one atom goes with its chain
-                        if owner in writers:
-                            writers[owner].write(ev)
-                        continue
-                elif kind in following:
+                if kind in following:
                     candidates = removal.candidates(ev)
                     for c, writer in writers.items():
                         if candidates is None or c in candidates:
@@ -130,10 +173,7 @@ def _write_batch(source, batch, scheme, removal, has_aniso):
             if etype is _cif.Loop:
                 kind = ev.category.lower()
                 if kind == _atoms.ATOM_SITE:
-                    fields = _atoms.Fields(ev, scheme)
-                    chain_pos, id_pos = fields.chain, fields.id
-                elif kind == _atoms.ANISOTROP:
-                    aniso_id = ev.index('id') if 'id' in ev else None
+                    chain_pos = _atoms.Fields(ev, scheme).chain
             elif etype is _cif.LoopEnd:
                 kind = None
             for writer in everyone:

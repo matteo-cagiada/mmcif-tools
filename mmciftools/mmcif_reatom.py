@@ -50,23 +50,36 @@ def check_input(args):
 
 def run(fhandle, start, scheme=None):
     """Yield the events of the file with atoms renumbered from start."""
-    new_ids = {}  # old id -> new id, for _atom_site_anisotrop
+    yield from _atoms.atoms_first(_renumbered(fhandle, start))
+
+
+def _new_id(row, column, position, new_ids):
+    """The anisotropic row, with the new id of its atom."""
+    new = new_ids.get(row.values[position])
+    if new is not None and new != row.values[position]:
+        row[column] = new
+    return (row,)
+
+
+def _renumbered(fhandle, start):
+    new_ids = {}  # old id -> new id in this data block, for _atom_site_anisotrop
     number = start
     kind = None
     for ev in _cif.parse(fhandle, (_atoms.ATOM_SITE, _atoms.ANISOTROP)):
         etype = type(ev)
         if etype is _cif.Row and id_col is not None:
-            old = ev.values[id_pos]
             if kind == _atoms.ATOM_SITE:
+                old = ev.values[id_pos]
                 new = str(number)
                 number += 1
                 new_ids[old] = new
                 if new != old:
                     ev[id_col] = new
             else:
-                new = new_ids.get(old)
-                if new is not None and new != old:
-                    ev[id_col] = new
+                yield _atoms.Later(_new_id, ev, id_col, id_pos, new_ids)
+                continue
+        elif etype is _cif.DataBlock:
+            new_ids = {}
         elif etype is _cif.Loop:
             kind = ev.category.lower()
             id_pos = ev.index('id') if 'id' in ev else None

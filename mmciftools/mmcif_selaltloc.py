@@ -141,7 +141,7 @@ def run(fhandle, altloc=None, scheme=None):
     active = view is not None and view.active
     categories = ((_atoms.ATOM_SITE, _atoms.ANISOTROP, _atoms.STRUCT_CONN) + (view.categories if active else ()) +
                   (alt_ids.categories if alt_ids.fates else ()))
-    for ev in _select(_cif.parse(source.lines(), categories), altloc, scheme):
+    for ev in _atoms.atoms_first(_select(_cif.parse(source.lines(), categories), altloc, scheme)):
         if type(ev) is _cif.Row:
             category = ev.loop.category.lower()
             if category == _atoms.STRUCT_CONN and partners is not None:
@@ -187,13 +187,23 @@ def _owner(removed):
     return make_owner
 
 
+def _like_atom(row, aniso_id, aniso_alt, removed, blanked):
+    """The anisotropic row, unless its atom was removed; no altloc if the atom has none."""
+    atom_id = row.values[aniso_id]
+    if atom_id in removed:
+        return ()
+    if aniso_alt is not None and atom_id in blanked:
+        row[row.loop.columns[aniso_alt]] = '.'
+    return (row,)
+
+
 def _select(events, altloc=None, scheme=None, make_record=None):
     """Yield the events with one alternate location kept.
 
     make_record(atom loop), if given, returns a function called as
     record(values, altloc, kept) for each atom with an alternate location.
     """
-    removed, blanked = set(), set()
+    removed, blanked = set(), set()  # ids of the atoms of this data block removed, and given no altloc
     record = None
 
     def flush(group):
@@ -258,11 +268,10 @@ def _select(events, altloc=None, scheme=None, make_record=None):
                 yield row
             group, group_key = [], None
         if etype is _cif.Row and kind == _atoms.ANISOTROP and aniso_id is not None:
-            atom_id = ev.values[aniso_id]
-            if atom_id in removed:
-                continue
-            if aniso_alt is not None and atom_id in blanked:
-                ev[ev.loop.columns[aniso_alt]] = '.'
+            yield _atoms.Later(_like_atom, ev, aniso_id, aniso_alt, removed, blanked)
+            continue
+        if etype is _cif.DataBlock:
+            removed, blanked = set(), set()
         elif etype is _cif.Loop:
             kind = ev.category.lower()
             if kind == _atoms.ATOM_SITE:

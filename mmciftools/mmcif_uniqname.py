@@ -82,26 +82,34 @@ def run(fhandle, scheme=None):
     """Yield the events of the file with HETATM atoms renamed."""
     source = _atoms.as_source(fhandle)
 
-    # First look: the new names, by atom id (for _atom_site_anisotrop) and by
-    # atom (for the other tables, which mostly come before _atom_site).
-    by_id, renamed = {}, []
-    atom_loop = None
+    # First look: the new names, by atom id in each data block (for
+    # _atom_site_anisotrop, before or after _atom_site) and by atom (for the
+    # other tables of the first block, which mostly come before _atom_site).
+    by_block, renamed = {}, []  # data block (number of data_ lines before it) -> {atom id: new name}
+    atom_loop, block = None, 0
     for ev in _cif.parse(source.lines(), _atoms.ATOM_SITE):
-        if type(ev) is _cif.Row:
-            if ev.loop is atom_loop:
-                new = name(ev)
-                if new is not None:
+        etype = type(ev)
+        if etype is _cif.Row:
+            new = name(ev)
+            if new is not None:
+                if ev.loop is atom_loop:
                     renamed.append((ev.values, new))
-                    if id_pos is not None:
-                        by_id[ev.values[id_pos]] = new
-        elif type(ev) is _cif.Loop and atom_loop is None:
-            atom_loop = ev
+                if id_pos is not None:
+                    by_block.setdefault(block, {})[ev.values[id_pos]] = new
+        elif etype is _cif.Loop:
+            if atom_loop is None:
+                atom_loop = ev
             fields = _atoms.Fields(ev, scheme)
             name, id_pos = _namer(fields), fields.id
+        elif etype is _cif.DataBlock:
+            block += 1
     names = _refs.AtomNames(atom_loop, renamed) if renamed else None
+    block = 0
+    by_id = by_block.get(block, {})
 
     kind = None
-    categories = (_atoms.ATOM_SITE,) + (_refs.CATEGORIES if names else ())
+    categories = ((_atoms.ATOM_SITE,) + ((_atoms.ANISOTROP,) if by_block else ()) +
+                  (_refs.CATEGORIES if names else ()))
     for ev in _cif.parse(source.lines(), categories):
         etype = type(ev)
         if etype is _cif.Row:
@@ -118,6 +126,9 @@ def run(fhandle, scheme=None):
                         ev[col] = new
             elif kind is not None:
                 names.follow(ev)
+        elif etype is _cif.DataBlock:
+            block += 1
+            by_id = by_block.get(block, {})
         elif etype is _cif.Loop:
             kind = ev.category.lower()
             if kind == _atoms.ATOM_SITE:
