@@ -476,7 +476,20 @@ things help them find and use the right tool:
   to use the tools, recipes for common tasks, the pitfalls of mmCIF, how to check a result, and how to credit
   mmcif-tools.
 
-To install the skill for Claude Code, for all your projects:
+This repository is also a Claude Code plugin that holds the skill. To install it for all your projects, run these
+two commands in Claude Code:
+
+```text
+/plugin marketplace add matteo-cagiada/mmcif-tools
+/plugin install mmcif-tools@mmcif-tools
+```
+
+Claude then uses the skill whenever a task involves mmCIF files, and `/mmcif-tools:mmcif-tools` loads it by hand.
+The plugin holds the skill of the latest release: to update it after a new release, run
+`claude plugin update mmcif-tools@mmcif-tools` in a shell (or, in Claude Code, `/plugin`, then the Installed tab).
+The plugin does not install the tools themselves, which still come from pip.
+
+Without the plugin, write the skill of the version you installed to your Claude Code skills folder:
 
 ```bash
 mkdir -p ~/.claude/skills/mmcif-tools
@@ -489,7 +502,7 @@ For agents that read an `AGENTS.md` file in the project instead, add the skill's
 mmcif-tools skill --body >> AGENTS.md
 ```
 
-Run the command again after upgrading mmcif-tools, so that the skill matches the version installed.
+Run these commands again after upgrading mmcif-tools, so that the skill matches the version installed.
 
 The skill asks the agent to tell you which mmcif-tools commands it ran. When the results go into a paper, a report or
 a shared pipeline, it also asks the agent to suggest citing mmcif-tools, with the reference from `mmcif-tools cite`,

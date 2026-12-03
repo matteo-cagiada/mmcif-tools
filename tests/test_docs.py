@@ -139,6 +139,27 @@ class TestDocs(unittest.TestCase):
             self.assertIn('version: {}\n'.format(__version__), fh.read())
         with open(os.path.join(ROOT, 'CHANGELOG.md'), encoding='utf-8') as fh:
             self.assertIn('## {} '.format(__version__), fh.read())
+        # Claude Code updates an installed plugin only when this version changes.
+        with open(os.path.join(ROOT, '.claude-plugin', 'plugin.json'), encoding='utf-8') as fh:
+            self.assertEqual(json.load(fh)['version'], __version__)
+
+    def test_claude_code_plugin(self):
+        """The repository is a Claude Code marketplace with one plugin, at its root, that holds only the skill."""
+        with open(os.path.join(ROOT, '.claude-plugin', 'plugin.json'), encoding='utf-8') as fh:
+            plugin = json.load(fh)
+        with open(os.path.join(ROOT, '.claude-plugin', 'marketplace.json'), encoding='utf-8') as fh:
+            marketplace = json.load(fh)
+        self.assertEqual(plugin['name'], 'mmcif-tools')
+        self.assertEqual(marketplace['name'], 'mmcif-tools')
+        self.assertEqual([(p['name'], p['source']) for p in marketplace['plugins']], [('mmcif-tools', './')])
+        self.assertEqual(os.listdir(os.path.join(ROOT, 'skills')), ['mmcif-tools'])
+        # Claude Code loads these from a plugin's root too: a folder with one of these names would become part of
+        # the plugin (bin/, for example, would go on the agent's PATH).
+        for name in ('commands', 'agents', 'hooks', '.mcp.json', '.lsp.json', 'output-styles', 'workflows',
+                     'themes', 'monitors', 'bin'):
+            self.assertFalse(os.path.exists(os.path.join(ROOT, name)), name)
+        with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as fh:
+            self.assertIn('/plugin install {}@{}\n'.format(plugin['name'], marketplace['name']), fh.read())
 
 
 if __name__ == '__main__':

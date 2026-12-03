@@ -1349,6 +1349,16 @@ told to. So, in 0.4.0:
   it ran and, for work others will read or reuse, to suggest the citation from `mmcif-tools cite` and add it only if
   the user agrees. The tools print no messages addressed to agents: agents treat tool output as data, and an
   instruction there reads as prompt injection.
+- **A Claude Code plugin** (2026-12-03, after 0.4.1). `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`
+  make the repository a marketplace (`mmcif-tools`) with one plugin (`mmcif-tools`, `"source": "./"`): the
+  repository's root is the plugin's, and Claude Code finds the skill in `skills/`. Users run
+  `/plugin marketplace add matteo-cagiada/mmcif-tools` and `/plugin install mmcif-tools@mmcif-tools`. The plugin's
+  `version` is the package's (`test_versions_agree`): Claude Code updates an installed plugin only when it changes,
+  so users get a new skill at each release, not at each commit; third-party marketplaces do not update on their
+  own (`claude plugin update mmcif-tools@mmcif-tools`). Claude Code also loads `commands/`, `agents/`, `hooks/`,
+  `.mcp.json`, `bin/` (put on the agent's PATH) and a few other names from a plugin's root, so
+  `test_claude_code_plugin` checks that the repository has none. The plugin is the skill only: the tools still
+  come from pip. Check with `claude plugin validate .` after changing these files.
 
 Next (section 3 of the plan): `--json` for the tools that print reports, documented exit codes, a small Python API,
 Bioconda and a BioContainers image, and perhaps an MCP server in a separate package.

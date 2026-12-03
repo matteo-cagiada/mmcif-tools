@@ -3,6 +3,14 @@
 All notable changes to mmcif-tools. Versions follow [semantic versioning](https://semver.org/); before 1.0,
 command names and options may still change.
 
+## Unreleased
+
+- **The skill for AI agents as a Claude Code plugin.** The repository is a plugin marketplace with one plugin,
+  `mmcif-tools`, which holds the skill: `/plugin marketplace add matteo-cagiada/mmcif-tools`, then
+  `/plugin install mmcif-tools@mmcif-tools`, installs it in Claude Code for all your projects. The tools themselves
+  still come from pip. See
+  [Using mmcif-tools with AI agents](https://matteo-cagiada.github.io/mmcif-tools/docs/agents/).
+
 ## 0.4.1 (2026-12-02): anisotropic rows in any table order and data block, and a public test suite
 
 - **Rows of `_atom_site_anisotrop` follow their atoms in any order of the tables and in every data block.** The

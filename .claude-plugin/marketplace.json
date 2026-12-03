@@ -1,0 +1,14 @@
+{
+  "name": "mmcif-tools",
+  "description": "mmcif-tools for Claude Code: one plugin, the skill for the mmcif_* command-line tools for mmCIF structure files.",
+  "owner": {
+    "name": "Matteo Cagiada"
+  },
+  "plugins": [
+    {
+      "name": "mmcif-tools",
+      "source": "./",
+      "description": "The mmcif-tools skill: select, delete, edit, convert and inspect mmCIF structure files with the mmcif_* command-line tools (python -m pip install mmcif-tools)."
+    }
+  ]
+}
