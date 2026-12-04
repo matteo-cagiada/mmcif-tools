@@ -476,8 +476,8 @@ things help them find and use the right tool:
   to use the tools, recipes for common tasks, the pitfalls of mmCIF, how to check a result, and how to credit
   mmcif-tools.
 
-This repository is also a Claude Code plugin that holds the skill. To install it for all your projects, run these
-two commands in Claude Code:
+The skill is also a Claude Code plugin, in [`plugins/mmcif-tools`](plugins/mmcif-tools). To install it for all your
+projects, run these two commands in Claude Code:
 
 ```text
 /plugin marketplace add matteo-cagiada/mmcif-tools
