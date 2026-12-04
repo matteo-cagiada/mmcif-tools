@@ -1363,8 +1363,10 @@ told to. So, in 0.4.0:
   (2026-12-03), because the directory installs and scans only that folder and shows its README as the listing:
   the README says what the skill runs and what it downloads (PyPI; `mmcif_fetch`: files.rcsb.org,
   alphafold.ebi.ac.uk), as the directory's security scan asks. `test_claude_code_plugin` holds the folder to the
-  directory's checks: exactly the four files, each under 256 KiB, the LICENSE equal to the repository's, and a
-  README of at least 40 words outside code blocks. The directory also checks each new commit of `main`, and
+  directory's checks: exactly these files, each under 256 KiB (the icon under 2 MB), the LICENSE equal to the
+  repository's, and a README of at least 40 words outside code blocks. The listing's icon is
+  `.claude-plugin/icon.png` (the logo, 600 x 600 pixels; square, 512 to 2048 pixels a side): the directory reads
+  it only once, when the plugin is first saved or submitted in the portal, so changing it later changes nothing. The directory also checks each new commit of `main`, and
   publishes it only when the version changes.
 
 Next (section 3 of the plan): `--json` for the tools that print reports, documented exit codes, a small Python API,

@@ -19,8 +19,8 @@ identifiers, modified residues inside chains) and checks the result.
 
 ## What the plugin contains and runs
 
-The plugin is one file of instructions, `skills/mmcif-tools/SKILL.md`, with this README and the license. It has no
-hooks, MCP servers, commands, agents or scripts: installing it runs nothing.
+The plugin is one file of instructions, `skills/mmcif-tools/SKILL.md`, with this README, the license and an icon.
+It has no hooks, MCP servers, commands, agents or scripts: installing it runs nothing.
 
 When Claude uses the skill, it runs these commands where it can run shell commands:
 

@@ -162,10 +162,18 @@ class TestDocs(unittest.TestCase):
         files = sorted(os.path.relpath(os.path.join(d, f), PLUGIN).replace(os.sep, '/')
                        for d, _, names in os.walk(PLUGIN) for f in names
                        if f != '.DS_Store' and not f.endswith('.swp'))  # git-ignored
-        self.assertEqual(files, ['.claude-plugin/plugin.json', 'LICENSE', 'README.md',
+        self.assertEqual(files, ['.claude-plugin/icon.png', '.claude-plugin/plugin.json', 'LICENSE', 'README.md',
                                  'skills/mmcif-tools/SKILL.md'])
         for name in files:
-            self.assertLess(os.path.getsize(os.path.join(PLUGIN, name)), 256 * 1024, name)
+            limit = 2 * 1024 * 1024 if name.endswith('.png') else 256 * 1024
+            self.assertLess(os.path.getsize(os.path.join(PLUGIN, name)), limit, name)
+        # The listing's icon: a square PNG of 512 to 2048 pixels a side (width and height from its IHDR chunk).
+        with open(os.path.join(PLUGIN, '.claude-plugin', 'icon.png'), 'rb') as fh:
+            head = fh.read(24)
+        self.assertEqual(head[:8], b'\x89PNG\r\n\x1a\n')
+        width, height = int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')
+        self.assertEqual(width, height)
+        self.assertTrue(512 <= width <= 2048, width)
         with open(os.path.join(ROOT, 'LICENSE'), encoding='utf-8') as a, \
                 open(os.path.join(PLUGIN, 'LICENSE'), encoding='utf-8') as b:
             self.assertEqual(a.read(), b.read())
