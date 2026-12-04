@@ -28,6 +28,8 @@ from support import ROOT  # noqa: E402
 
 from mmciftools import __version__  # noqa: E402
 
+PLUGIN = os.path.join(ROOT, 'plugins', 'mmcif-tools')  # the Claude Code plugin
+
 
 def make_docs():
     return load(os.path.join(ROOT, 'tools', 'make_docs.py'))
@@ -139,28 +141,41 @@ class TestDocs(unittest.TestCase):
             self.assertIn('version: {}\n'.format(__version__), fh.read())
         with open(os.path.join(ROOT, 'CHANGELOG.md'), encoding='utf-8') as fh:
             self.assertIn('## {} '.format(__version__), fh.read())
-        # Claude Code updates an installed plugin only when this version changes.
-        with open(os.path.join(ROOT, '.claude-plugin', 'plugin.json'), encoding='utf-8') as fh:
+        # Claude Code and the plugin directory update an installed plugin only when this version changes.
+        with open(os.path.join(PLUGIN, '.claude-plugin', 'plugin.json'), encoding='utf-8') as fh:
             self.assertEqual(json.load(fh)['version'], __version__)
 
     def test_claude_code_plugin(self):
-        """The repository is a Claude Code marketplace with one plugin, at its root, that holds only the skill."""
-        with open(os.path.join(ROOT, '.claude-plugin', 'plugin.json'), encoding='utf-8') as fh:
+        """The repository is a Claude Code marketplace whose one plugin, plugins/mmcif-tools, holds only the skill,
+        and that plugin meets the checks of Anthropic's plugin directory."""
+        with open(os.path.join(PLUGIN, '.claude-plugin', 'plugin.json'), encoding='utf-8') as fh:
             plugin = json.load(fh)
         with open(os.path.join(ROOT, '.claude-plugin', 'marketplace.json'), encoding='utf-8') as fh:
             marketplace = json.load(fh)
         self.assertEqual(plugin['name'], 'mmcif-tools')
         self.assertEqual(marketplace['name'], 'mmcif-tools')
-        self.assertEqual([(p['name'], p['source']) for p in marketplace['plugins']], [('mmcif-tools', './')])
-        self.assertEqual(os.listdir(os.path.join(ROOT, 'skills')), ['mmcif-tools'])
-        # Claude Code loads these from a plugin's root too: a folder with one of these names would become part of
-        # the plugin (bin/, for example, would go on the agent's PATH).
-        for name in ('commands', 'agents', 'hooks', '.mcp.json', '.lsp.json', 'output-styles', 'workflows',
-                     'themes', 'monitors', 'bin'):
-            self.assertFalse(os.path.exists(os.path.join(ROOT, name)), name)
+        self.assertEqual([(p['name'], p['source']) for p in marketplace['plugins']],
+                         [('mmcif-tools', './plugins/mmcif-tools')])
+        for key in ('description', 'author', 'version', 'license'):
+            self.assertIn(key, plugin)
+        # Everything in the folder (the directory holds any other file, or a binary one, for a reviewer).
+        files = sorted(os.path.relpath(os.path.join(d, f), PLUGIN).replace(os.sep, '/')
+                       for d, _, names in os.walk(PLUGIN) for f in names
+                       if f != '.DS_Store' and not f.endswith('.swp'))  # git-ignored
+        self.assertEqual(files, ['.claude-plugin/plugin.json', 'LICENSE', 'README.md',
+                                 'skills/mmcif-tools/SKILL.md'])
+        for name in files:
+            self.assertLess(os.path.getsize(os.path.join(PLUGIN, name)), 256 * 1024, name)
+        with open(os.path.join(ROOT, 'LICENSE'), encoding='utf-8') as a, \
+                open(os.path.join(PLUGIN, 'LICENSE'), encoding='utf-8') as b:
+            self.assertEqual(a.read(), b.read())
+        # The README is the listing's description: at least 40 words outside code blocks, and the right tool count.
+        with open(os.path.join(PLUGIN, 'README.md'), encoding='utf-8') as fh:
+            readme = fh.read()
+        self.assertGreaterEqual(len(re.sub(r'```.*?```', '', readme, flags=re.S).split()), 40)
+        self.assertIn('{} small command-line tools'.format(len(make_docs().console_scripts())), readme)
         with open(os.path.join(ROOT, 'README.md'), encoding='utf-8') as fh:
             self.assertIn('/plugin install {}@{}\n'.format(plugin['name'], marketplace['name']), fh.read())
-
 
 if __name__ == '__main__':
     unittest.main()

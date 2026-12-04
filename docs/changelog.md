@@ -8,9 +8,9 @@ command names and options may still change.
 ## Unreleased
 
 - **The skill for AI agents as a Claude Code plugin.** The repository is a plugin marketplace with one plugin,
-  `mmcif-tools`, which holds the skill: `/plugin marketplace add matteo-cagiada/mmcif-tools`, then
-  `/plugin install mmcif-tools@mmcif-tools`, installs it in Claude Code for all your projects. The tools themselves
-  still come from pip. See
+  `mmcif-tools` (in `plugins/mmcif-tools`), which holds the skill: `/plugin marketplace add
+  matteo-cagiada/mmcif-tools`, then `/plugin install mmcif-tools@mmcif-tools`, installs it in Claude Code for all
+  your projects. The tools themselves still come from pip. See
   [Using mmcif-tools with AI agents](agents.md).
 
 ## 0.4.1 (2026-12-02): anisotropic rows in any table order and data block, and a public test suite

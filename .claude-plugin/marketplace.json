@@ -7,7 +7,7 @@
   "plugins": [
     {
       "name": "mmcif-tools",
-      "source": "./",
+      "source": "./plugins/mmcif-tools",
       "description": "The mmcif-tools skill: select, delete, edit, convert and inspect mmCIF structure files with the mmcif_* command-line tools (python -m pip install mmcif-tools)."
     }
   ]

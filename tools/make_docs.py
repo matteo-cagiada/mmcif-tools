@@ -25,7 +25,8 @@ Writes the pages of the documentation website (docs/, built by zensical.toml):
 - web/llms.txt and web/llms-full.txt, the documentation for language models
   (https://llmstxt.org), served at the root of the website.
 - skills/mmcif-tools/SKILL.md, the skill for AI agents (mmciftools/_skill.py),
-  which `mmcif-tools skill` also prints.
+  which `mmcif-tools skill` also prints, and its copy in the Claude Code
+  plugin (plugins/mmcif-tools/skills/mmcif-tools/SKILL.md).
 
 CI checks that the pages are up to date (--check), so run this after
 changing a help text, the README or the changelog, or adding a tool.
@@ -64,6 +65,9 @@ PAGES = [
 RAW = 'https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/'  # the files of the repository
 WEB = os.path.join(ROOT, 'web')
 SKILL = os.path.join(ROOT, 'skills', 'mmcif-tools', 'SKILL.md')
+# The Claude Code plugin (.claude-plugin/marketplace.json): a folder of its own, since a plugin's users and the
+# directory's checks get only that folder.
+PLUGIN_SKILL = os.path.join(ROOT, 'plugins', 'mmcif-tools', 'skills', 'mmcif-tools', 'SKILL.md')
 
 # The pages of llms.txt, in reading order: (file in docs/, title, what it holds). llms-full.txt holds them in full.
 LLMS_PAGES = [
@@ -285,7 +289,7 @@ def outputs():
     out = {os.path.join(DOCS, name): text for name, text in pages.items()}
     out[os.path.join(WEB, 'llms.txt')] = llms_txt()
     out[os.path.join(WEB, 'llms-full.txt')] = llms_full_txt(pages)
-    out[SKILL] = _skill.skill()
+    out[SKILL] = out[PLUGIN_SKILL] = _skill.skill()
     return out
 
 
