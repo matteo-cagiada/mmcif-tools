@@ -153,6 +153,8 @@ class TestDocs(unittest.TestCase):
         with open(os.path.join(ROOT, '.claude-plugin', 'marketplace.json'), encoding='utf-8') as fh:
             marketplace = json.load(fh)
         self.assertEqual(plugin['name'], 'mmcif-tools')
+        # Without displayName, the directory shows the name as "Mmcif Tools".
+        self.assertEqual(plugin['displayName'], 'mmcif-tools')
         self.assertEqual(marketplace['name'], 'mmcif-tools')
         self.assertEqual([(p['name'], p['source']) for p in marketplace['plugins']],
                          [('mmcif-tools', './plugins/mmcif-tools')])

@@ -1,5 +1,6 @@
 {
   "name": "mmcif-tools",
+  "displayName": "mmcif-tools",
   "version": "0.4.1",
   "description": "The mmcif-tools skill: select, delete, edit, convert and inspect mmCIF (PDBx/mmCIF, ModelCIF) structure files with the mmcif_* command-line tools. The tools come from pip: python -m pip install mmcif-tools.",
   "author": {
