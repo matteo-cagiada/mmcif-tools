@@ -1,11 +1,16 @@
 {
   "name": "mmcif-tools",
+  "displayName": "mmcif-tools",
   "version": "0.4.1",
   "description": "The mmcif-tools skill: select, delete, edit, convert and inspect mmCIF (PDBx/mmCIF, ModelCIF) structure files with the mmcif_* command-line tools. The tools come from pip: python -m pip install mmcif-tools.",
   "author": {
     "name": "Matteo Cagiada"
   },
   "homepage": "https://matteo-cagiada.github.io/mmcif-tools/docs/agents/",
+  "documentationUrl": "https://matteo-cagiada.github.io/mmcif-tools/docs/",
+  "supportUrl": "https://github.com/matteo-cagiada/mmcif-tools/issues",
+  "privacyPolicyUrl": "https://matteo-cagiada.github.io/mmcif-tools/docs/privacy/",
+  "termsOfServiceUrl": "https://matteo-cagiada.github.io/mmcif-tools/docs/privacy/#terms-of-use",
   "repository": "https://github.com/matteo-cagiada/mmcif-tools",
   "license": "Apache-2.0",
   "keywords": ["mmCIF", "PDBx", "Protein Data Bank", "structural biology", "command line"]

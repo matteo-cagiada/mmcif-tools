@@ -24,6 +24,7 @@ nav = [
   { "AI agents" = "agents.md" },
   { "Changelog" = "changelog.md" },
   { "Citation and license" = "about.md" },
+  { "Privacy and terms of use" = "privacy.md" },
   { "Run in your browser" = "https://matteo-cagiada.github.io/mmcif-tools/app/" },
 ]
 

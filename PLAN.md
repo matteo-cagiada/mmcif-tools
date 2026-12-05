@@ -1366,7 +1366,12 @@ told to. So, in 0.4.0:
   directory's checks: exactly these files, each under 256 KiB (the icon under 2 MB), the LICENSE equal to the
   repository's, and a README of at least 40 words outside code blocks. The listing's icon is
   `.claude-plugin/icon.png` (the logo, 600 x 600 pixels; square, 512 to 2048 pixels a side): the directory reads
-  it only once, when the plugin is first saved or submitted in the portal, so changing it later changes nothing. The directory also checks each new commit of `main`, and
+  it only once, when the plugin is first saved or submitted in the portal, so changing it later changes nothing.
+  `displayName` is `mmcif-tools` (without it the portal showed "Mmcif Tools"). The listing's links come from
+  `plugin.json`: `homepage` (docs/agents/), `documentationUrl` (docs/), `supportUrl` (the issues),
+  `privacyPolicyUrl` and `termsOfServiceUrl` (docs/privacy/, made from the README's sections "Privacy" and
+  "Terms of use"); Claude Code ignores these fields. The portal fills in the listing's classification after the
+  submission. The directory also checks each new commit of `main`, and
   publishes it only when the version changes.
 
 Next (section 3 of the plan): `--json` for the tools that print reports, documented exit codes, a small Python API,

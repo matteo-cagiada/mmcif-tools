@@ -153,11 +153,21 @@ class TestDocs(unittest.TestCase):
         with open(os.path.join(ROOT, '.claude-plugin', 'marketplace.json'), encoding='utf-8') as fh:
             marketplace = json.load(fh)
         self.assertEqual(plugin['name'], 'mmcif-tools')
+        # Without displayName, the directory shows the name as "Mmcif Tools".
+        self.assertEqual(plugin['displayName'], 'mmcif-tools')
         self.assertEqual(marketplace['name'], 'mmcif-tools')
         self.assertEqual([(p['name'], p['source']) for p in marketplace['plugins']],
                          [('mmcif-tools', './plugins/mmcif-tools')])
         for key in ('description', 'author', 'version', 'license'):
             self.assertIn(key, plugin)
+        # The links of the directory's listing: the privacy policy and terms of use are a page of the website.
+        for key in ('homepage', 'documentationUrl', 'supportUrl', 'privacyPolicyUrl', 'termsOfServiceUrl'):
+            self.assertTrue(plugin[key].startswith('https://'), key)
+        docs = make_docs()
+        self.assertIn('privacy.md', [page for page, _, _ in docs.PAGES])
+        self.assertEqual(plugin['privacyPolicyUrl'], docs.DOCUMENTATION + 'privacy/')
+        self.assertEqual(plugin['termsOfServiceUrl'], docs.DOCUMENTATION + 'privacy/#terms-of-use')
+        self.assertIn('\n## Terms of use\n', docs.read('README.md'))
         # Everything in the folder (the directory holds any other file, or a binary one, for a reviewer).
         files = sorted(os.path.relpath(os.path.join(d, f), PLUGIN).replace(os.sep, '/')
                        for d, _, names in os.walk(PLUGIN) for f in names
