@@ -10,6 +10,9 @@ command names and options may still change.
   matteo-cagiada/mmcif-tools`, then `/plugin install mmcif-tools@mmcif-tools`, installs it in Claude Code for all
   your projects. The tools themselves still come from pip. See
   [Using mmcif-tools with AI agents](https://matteo-cagiada.github.io/mmcif-tools/docs/agents/).
+- **A page on privacy and terms of use**
+  ([Privacy and terms of use](https://matteo-cagiada.github.io/mmcif-tools/docs/privacy/)): mmcif-tools collects
+  and keeps no data, only `mmcif_fetch` uses the network, and the software is free under the Apache License 2.0.
 
 ## 0.4.1 (2026-12-02): anisotropic rows in any table order and data block, and a public test suite
 

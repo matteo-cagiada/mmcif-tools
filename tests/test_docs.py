@@ -160,6 +160,14 @@ class TestDocs(unittest.TestCase):
                          [('mmcif-tools', './plugins/mmcif-tools')])
         for key in ('description', 'author', 'version', 'license'):
             self.assertIn(key, plugin)
+        # The links of the directory's listing: the privacy policy and terms of use are a page of the website.
+        for key in ('homepage', 'documentationUrl', 'supportUrl', 'privacyPolicyUrl', 'termsOfServiceUrl'):
+            self.assertTrue(plugin[key].startswith('https://'), key)
+        docs = make_docs()
+        self.assertIn('privacy.md', [page for page, _, _ in docs.PAGES])
+        self.assertEqual(plugin['privacyPolicyUrl'], docs.DOCUMENTATION + 'privacy/')
+        self.assertEqual(plugin['termsOfServiceUrl'], docs.DOCUMENTATION + 'privacy/#terms-of-use')
+        self.assertIn('\n## Terms of use\n', docs.read('README.md'))
         # Everything in the folder (the directory holds any other file, or a binary one, for a reviewer).
         files = sorted(os.path.relpath(os.path.join(d, f), PLUGIN).replace(os.sep, '/')
                        for d, _, names in os.walk(PLUGIN) for f in names

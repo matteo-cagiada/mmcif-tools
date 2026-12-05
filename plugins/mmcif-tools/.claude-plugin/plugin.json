@@ -7,6 +7,10 @@
     "name": "Matteo Cagiada"
   },
   "homepage": "https://matteo-cagiada.github.io/mmcif-tools/docs/agents/",
+  "documentationUrl": "https://matteo-cagiada.github.io/mmcif-tools/docs/",
+  "supportUrl": "https://github.com/matteo-cagiada/mmcif-tools/issues",
+  "privacyPolicyUrl": "https://matteo-cagiada.github.io/mmcif-tools/docs/privacy/",
+  "termsOfServiceUrl": "https://matteo-cagiada.github.io/mmcif-tools/docs/privacy/#terms-of-use",
   "repository": "https://github.com/matteo-cagiada/mmcif-tools",
   "license": "Apache-2.0",
   "keywords": ["mmCIF", "PDBx", "Protein Data Bank", "structural biology", "command line"]

@@ -61,6 +61,8 @@ PAGES = [
     ('pdb-tools.md', 'Coming from pdb-tools', ['Coming from pdb-tools']),
     ('agents.md', 'Using mmcif-tools with AI agents', ['Using mmcif-tools with AI agents']),
     ('about.md', 'Citation and license', ['Citation and changes', 'Acknowledgements', 'License']),
+    # The plugin's listing in Anthropic's directory links to this page (privacyPolicyUrl, termsOfServiceUrl).
+    ('privacy.md', 'Privacy and terms of use', ['Privacy', 'Terms of use']),
 ]
 RAW = 'https://raw.githubusercontent.com/matteo-cagiada/mmcif-tools/main/'  # the files of the repository
 WEB = os.path.join(ROOT, 'web')
